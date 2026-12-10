@@ -8,7 +8,6 @@ on:
   issues:
     types: [opened]
   reaction: eyes
-  slash_command: "triage"  # Shorthand: string directly specifies command name  
 
 permissions:
   contents: read
