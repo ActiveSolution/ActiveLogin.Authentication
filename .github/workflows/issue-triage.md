@@ -109,7 +109,7 @@ only on similar words in the title.
 Classify coding-agent suitability:
 
 - **Suitable**: requirements and success criteria are clear, and the scope is
-  self-contained and when complexity is judged to be low.
+  self-contained and when complexity is judged to be low or medium.
 - **Needs more info**: likely actionable after specific missing details arrive.
 - **Needs maintainer judgment**: requires product, policy, architecture, or
   cross-team decisions and when complexity is judged to be high.
