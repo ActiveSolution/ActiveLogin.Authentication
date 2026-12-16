@@ -5,6 +5,8 @@ description: |
   report with actionable next steps.
 
 on:
+  workflow_dispatch:
+  
   reaction: eyes
   slash_command: "triage"  # Shorthand: string directly specifies command name  
 
