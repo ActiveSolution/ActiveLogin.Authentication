@@ -46,12 +46,18 @@ public enum CardReader {
 /// <para>This condition should always be combined with a certificatePolicies for a smart card to avoid undefined behaviour.</para>
 /// <para>No card reader is required by default.</para>
 /// </param>
+/// <param name="stepUp">
+/// Additional identity confirmations to perform. Supported values are "mrtd" (confirm identity with a valid Swedish passport or national ID card) and "face" (confirm identity with facial recognition). Use multiple values to let the user choose.
+///
+/// This property cannot be used together with <paramref name="mrtd"/>. Requesting facial recognition as the only option is not supported. No identity confirmation is required by default.
+/// </param>
 public class Requirement(
     List<string>? certificatePolicies = null,
     bool? pinCode = null,
     bool? mrtd = null,
     string? personalNumber = null,
-    CardReader? cardReader = null
+    CardReader? cardReader = null,
+    List<string>? stepUp = null
 ){
     /// <summary>
     /// The oid in certificate policies in the user certificate. List of String.
@@ -91,4 +97,12 @@ public class Requirement(
     [JsonPropertyName("cardReader"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public CardReader? CardReader { get; } = cardReader;
+
+    /// <summary>
+    /// Additional identity confirmations to perform. Supported values are "mrtd" (confirm identity with a valid Swedish passport or national ID card) and "face" (confirm identity with facial recognition). Use multiple values to let the user choose.
+    ///
+    /// This property cannot be used together with <see cref="Mrtd"/>. Requesting facial recognition as the only option is not supported. No identity confirmation is required by default.
+    /// </summary>
+    [JsonPropertyName("stepUp"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public List<string>? StepUp { get; } = stepUp;
 }
