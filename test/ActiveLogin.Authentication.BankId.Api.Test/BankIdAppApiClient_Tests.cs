@@ -120,6 +120,21 @@ public class BankIdAppApiClient_Tests
     }
 
     [Fact]
+    public async Task AuthAsync_WithStepUpRequirements__ShouldPostJsonPayload_WithStepUpRequirements()
+    {
+        // Arrange
+
+        // Act
+        await _bankIdAppApiClient.AuthAsync(new AuthRequest("1.1.1.1", new Requirement(stepUp: new List<string> { "mrtd", "face" })));
+
+        // Assert
+        var request = _messageHandlerMock.GetFirstArgumentOfFirstInvocation<HttpMessageHandler, HttpRequestMessage>();
+        var contentString = await request.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        JsonTests.AssertSubProperty(contentString, "requirement", "stepUp", new List<string> { "mrtd", "face" });
+    }
+
+    [Fact]
     public async Task AuthAsync_WithAuthRequest__ShouldParseAndReturnOrderRef_AndTokens()
     {
         // Arrange
