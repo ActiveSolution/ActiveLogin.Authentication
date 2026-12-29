@@ -248,11 +248,21 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 
 **Gate.** The agent sets `gate/ready-proposed`. A maintainer sets `gate/ready-approved`. A small workflow (*gate guard*) checks that the person is allowed to do so and otherwise removes the label. If the issue text is edited after approval, the approval is removed. Without this, an outside author could change the requirement after it was approved.
 
+**An approval is for one version, not for a label.** The label only shows the state. When a gate is approved, the gate guard writes a comment that records who approved it and a fingerprint (hash) of the exact text. This applies to both gates:
+
+| Gate | What is fingerprinted | The approval is removed when |
+|---|---|---|
+| 1 Ready | The issue text, including the short approach note for low risk | The issue text changes |
+| 2 Design, medium risk | The design comment | That comment is edited or deleted, or another comment replaces it |
+| 2 Design, high risk | The merged decision record | A later PR changes or replaces the record |
+
+Losing Gate 1 also removes Gate 2, because the design was made for the old requirement. Only comments written by the gate guard itself count as records.
+
 ### 6.2 Design and Gate 2
 
 A design agent starts when Gate 1 passes. It reads the context and proposes an approach: affected packages, public API changes shown as signatures, alternatives, test plan with each criterion mapped to a test, and documentation impact. It checks the proposal against the guardrails and existing decision records.
 
-Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`. High risk is approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. When it is merged, the gate guard sets `gate/design-approved` on the issue.
+Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`, which applies to that version of the design comment only (6.1). High risk is approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. When it is merged, the gate guard sets `gate/design-approved` on the issue.
 
 ### 6.3 Build
 
@@ -283,7 +293,7 @@ If the agent cannot meet a criterion, it says so in the table and stops. It must
 
 **Policy check.** One custom script, run as a required check. It reads the policy file **from `main`, never from the PR**, and verifies:
 
-- the PR links to an issue with the gates approved that this kind of PR needs (table below),
+- the PR links to an issue with the gates approved that this kind of PR needs (table below). It compares the fingerprints with the current requirement and design itself, and does not rely on the labels alone,
 - the risk level from the changed files, and the right number of approvals for it,
 - that the acceptance verdict passes **and belongs to the current version**: the verdict states the commit it reviewed and the version of the approved requirement, and both must match the PR's latest commit and the issue as approved. A verdict on an earlier version counts as missing,
 - that agent approval is only counted where the policy allows it.
@@ -300,8 +310,10 @@ The workflow and script must also come from `main` (a `pull_request_target` trig
 
 | What changed | How the check is started |
 |---|---|
-| New push, or a review given or dismissed | Pull request events |
+| New push, a review given or dismissed, or the PR edited, for example to link another issue | Pull request events |
 | Gate or risk label changed, or the issue edited | Issue events; finds the open PRs linked to the issue |
+| Design comment edited or deleted | Issue comment events; same lookup |
+| Decision record changed | Push to `main`; the open PRs whose issues it belongs to |
 | Acceptance review finished | When that workflow completes |
 | Policy file changed on `main` | Push to `main`; all open PRs |
 | `AUTONOMY_FREEZE` changed | GitHub sends no event for variables. The workflow that sets it therefore also starts the check for all open PRs. Someone who changes it by hand starts the check by hand, and a scheduled run catches it if they forget |
@@ -495,7 +507,7 @@ A person opens a PR against the policy file and the maintainer team approves it.
 | Threat | Protection |
 |---|---|
 | Instructions hidden in an issue or comment by an outsider | gh-aw ignores content from non-members on public repos by default. **Intake is the exception**, because it must read outsiders. It therefore gets no secrets, and may only comment, label and edit its own issue. |
-| Requirement changed after approval | Gate guard removes the approval on edit |
+| Requirement or design changed after approval | Approvals are tied to a fingerprint of the text; gate guard removes them on edit, and the policy check compares again (6.1, 6.4) |
 | Agent changes its own rules | Context, workflow and policy files are high risk and need the maintainer team |
 | Agent changes a workflow to read secrets | The repo holds no secrets. When Phase 3 needs one, it goes in an environment limited to `main`, so a PR branch cannot reach it (9.2). |
 | Agent approves its own work | Actions may not approve PRs; Copilot approvals limited to `docs/articles/**`; policy check reads policy from `main` |
@@ -641,7 +653,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Design workflow and decision record template
 - [ ] Public project board
 
-**Exit:** issue #11 is taken through intake and reaches at least the coverage of upstream #576. An unauthorized approval and an edit after approval are both reverted in a test.
+**Exit:** issue #11 is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
 
 ### Phase 3: Build and Gate 3
 
@@ -650,7 +662,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Acceptance reviewer workflow
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
-**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved.
+**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an edited design, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved.
 
 ### Phase 4: Release and Gate 4
 
@@ -692,6 +704,7 @@ Facial recognition step-up is the pilot because we have a "before". The same fea
 | Q8 | Do the demo site's owners agree to this use, to read access to telemetry, and to upgrades after each release? | Ask early; step 1 needs no access | Phase 5, steps 2 and 3 |
 | Q9 | Which BankID environment does the demo site use, and what does its telemetry contain? | Confirm with the owners; use totals only whatever the answer | Phase 5, step 2 |
 | Q10 | Which identity opens the PRs that workflow agents create: decision records (6.2), release notes (6.5) and rule proposals (section 4)? The built-in workflow token may not open PRs. | The machine account (D-12) or a small GitHub App. Do not turn the setting back on, since it would also let workflows approve PRs | Phase 2 |
+| Q11 | Which rules apply to PRs without an issue: dependency updates, release notes and rule proposals? As written, the policy check would block them. | Give each its own row in the table in 6.4. They need no gates 1 and 2, but always a person's approval | Phase 3 |
 
 ---
 
