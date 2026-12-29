@@ -133,7 +133,7 @@ customEvents
 
 ## Success
 
-### Succesful logins chart
+### Successful logins chart
 
 ```kql
 customEvents
@@ -144,7 +144,7 @@ customEvents
 | render columnchart
 ```
 
-### Succesful logins by week
+### Successful logins by week
 
 ```kql
 customEvents
@@ -160,7 +160,7 @@ customEvents
 | render table
 ```
 
-### Succesful logins by month
+### Successful logins by month
 
 ```kql
 let MonthNames = dynamic(["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
