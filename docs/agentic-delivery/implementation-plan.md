@@ -96,7 +96,7 @@ Measured on 2026-12-29.
 
 - **BankID can be simulated.** We ran the MVC sample with `UseSimulatedEnvironment` and completed a QR login in a browser, without a certificate or phone. Agents can therefore verify real user flows.
 - Build and tests are fast and run with standard `dotnet` commands.
-- Warnings are errors, nullable is on, and CI covers Windows, macOS and Linux.
+- Warnings are errors, nullable is on, and CI covers Windows, macOS and Linux (macOS is turned off for now, D-26).
 - An organization ruleset already requests Copilot code review on PRs to `main`.
 
 ### 2.4 Gaps to close
@@ -156,7 +156,7 @@ The context has five layers. Each gets one home, used by people and agents alike
 
 **First guardrails to write down**
 
-- Never log personal identity numbers, tokens, order references or certificates.
+- No new logging of personal identity numbers, tokens or certificates. (The first version of this rule also said order references. The code logs those on purpose, so `guardrails.md` describes what is logged today instead.)
 - No breaking change to a public API without the breaking-change process and an entry in `BREAKINGCHANGES.md`.
 - No new third-party dependency without human approval.
 - No weakening of certificate validation, TLS, state protection or cookies.
@@ -395,12 +395,14 @@ These issues enter at Gate 1 like all others.
 
 ## 7. How agents verify their own work
 
-One command, the same for people, agents and CI: `./build/verify.ps1`.
+One command, the same for people, agents and CI: `pwsh ./build/verify.ps1`. It runs levels 1 and 2 today; `-Level 1` skips the API check.
+
+Package validation is set in `src/Directory.Build.props`, so it also runs every time the `Build` workflow packs, and the required `Build` checks fail on a break (D-13). An intended break is accepted by committing a `CompatibilitySuppressions.xml`. That file is high risk (8.2), because it silences the check. After each release, raise `PackageValidationBaselineVersion`.
 
 | Level | What it proves | Tool | Status today |
 |---|---|---|---|
-| 1 | It compiles and unit tests pass | `dotnet build`, `dotnet test` | Works, under 30 s |
-| 2 | No unintended API break | .NET package validation against the last release | Works, passes on all seven packages against 13.0.0 |
+| 1 | It compiles and unit tests pass | `dotnet build`, `dotnet test` | In `verify.ps1` |
+| 2 | No unintended API break | .NET package validation against the last release | In `verify.ps1` and `Build`. All seven packages pass against 13.0.0; PR #14 fails, although all its unit tests pass |
 | 3 | Login, sign and payment work in a browser | Playwright with simulated BankID | Login verified by hand; tests to be written |
 | 4 | Code Health did not drop | CodeScene | To be set up |
 | 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | To be built |
@@ -461,6 +463,7 @@ risk_floor:
     # Dependencies and build
     - "**/*.csproj"
     - "**/Directory.Build.props"
+    - "**/CompatibilitySuppressions.xml"                         # accepts a break in the public API
     - "global.json"
     - "build/**"
     # The process itself
@@ -591,6 +594,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-23 | The demo site is our production environment for Operate and learn, if its owners agree; agents only read from it | Suggested by the project owner (2026-12-29); details and access to confirm (Q8, Q9) | A real, public application on the published packages, already used to reproduce bugs | *No production environment:* leaves the last stage mostly theory. *New site for the pilot:* could run the fork's own builds and close the loop earlier, but costs setup and has no real users | The pilot needs the full loop before the move to upstream, or access cannot be arranged |
 | D-24 | Maintainer team of three in the fork: the project owner, a second approver for agent PRs and a third maintainer | Decided (2026-12-29); people to be confirmed | Smallest team that can approve high-risk agent PRs while the pilot uses the project owner's token | A larger team: more slack, can be added later | High-risk PRs wait because someone is away, or the machine account is in place (D-12) |
 | D-25 | Solo period first: the project owner can merge without another person's approval, but never without a PR and passing checks | Decided (2026-12-29), temporary | One person works on the project at first, and GitHub does not allow approving your own PR | *Require no approvals at all:* simpler, but any token that can merge could then do so without a person, and the exception would leave no trace. *Wait for a second maintainer:* stops the work | A second maintainer is active, and at the latest before the move to upstream |
+| D-26 | macOS is left out of the `Build` workflow and the required checks for now | Decided (2026-12-29), temporary | The macOS package job took about 6.5 minutes, and the slowest of the others under 3. Every PR waited for it | *Run macOS but do not require it:* still possible later, but keeps a slow job on every PR | An error shows up on macOS only, and at the latest before the move to upstream |
 
 ---
 
@@ -626,21 +630,29 @@ Each phase ends with something that can be shown. A phase starts when the previo
 | S4 | Who can approve an agent PR that a maintainer requested? **Answered from the documentation (2026-12-29), not tested:** not the person who asked for it, but any other person with write access. The extra approval applies only when Copilot opens the PR under its own identity, not on behalf of a person. PR #14 was opened on behalf of the maintainer. Confirm with a second person, and with the machine account. |
 | S5 | Can a workflow choose the custom agent and model when assigning? **Answered (2026-12-29) from the gh-aw 1.4.8 source and a compiled test workflow, no live assignment made:** yes. Both are set in the workflow's configuration, and can depend on the issue's labels. The AI in the assignment workflow cannot choose them itself. The complexity label is part of what a person approves at Gate 1. gh-aw can only assign Copilot this way, not other coding agents. **Still to confirm in Phase 3:** that Copilot uses the chosen model. |
 | S6 | Does gh-aw support reading its token from a protected environment? This decides how long the risk in 9.2 stays open. |
-| S7 | Can Copilot approve a PR written by Copilot cloud agent? **Answered by a test (2026-12-29, PR #16, closed without merging): yes, and it counts.** The coding agent fixed a spelling mistake in `docs/articles/monitor.md`. A person marked the PR as ready, Copilot code review approved it about a minute later, and with the checks passed GitHub allowed the merge without a bypass, even with "someone else approves the last push" turned on. The PR was opened on behalf of a maintainer; one under Copilot's own identity may behave differently. **Still to confirm:** that an approval does not count when a file outside `docs/articles/**` is changed. |
+| S7 | Can Copilot approve a PR written by Copilot cloud agent? **Answered by a test (2026-12-29, PR #16, closed without merging): yes, and it counts.** The coding agent fixed a spelling mistake in `docs/articles/monitor.md`. A person marked the PR as ready, Copilot code review approved it about a minute later, and with the checks passed GitHub allowed the merge without a bypass, even with "someone else approves the last push" turned on. The PR was opened on behalf of a maintainer; one under Copilot's own identity may behave differently. **The file limit works too (PR #17):** Copilot approved a change to this plan, which is outside `docs/articles/**`, and GitHub still required an approval. Not tested: a PR with files both inside and outside the folder. |
 | S8 | Should Azure SRE Agent do step 2 in 6.6 instead of our own workflow? It reads Application Insights and can open GitHub issues. Check cost, and whether personal data can be kept out of what it writes. Needed before Phase 5, not Phase 0. |
 
 **Exit:** nothing reaches `main` without a PR, checks and a person's approval (shown with PR #15 on 2026-12-29: all required checks passed, and the approval was a recorded bypass under D-25). Spike results are in the decision log.
 
 ### Phase 1: Context and verification
 
-- [ ] `AGENTS.md`, `CLAUDE.md` import, and the four context documents, drafted by an agent and reviewed by maintainers
+- [ ] `AGENTS.md`, `CLAUDE.md` import, and the four context documents, drafted by an agent and reviewed by maintainers. Drafted 2026-12-29 from the code and BankID's documentation; done when a maintainer has read them
+- [ ] Handle what writing the context documents uncovered, as separate issues. They are good first cases for Gate 1:
+  - `UseDeviceData` in `AddBankId` is overwritten by a later `AddBankIdAuth`, `AddBankIdSign` or `AddBankIdPayment` (confirmed with a test program for `AddBankIdAuth`)
+  - `docs/articles/bankid.md`: the device data example for mobile apps throws an exception, the name of the UI options cookie is wrong, and Edge is missing from the Android browsers that do not use the app link
+  - eight hint codes in BankID's documentation are missing from `CollectHintCode`
+- [ ] Before the move to upstream: `docs.yml` copies every Markdown file in the root to the public documentation site. Leave out `AGENTS.md` and `CLAUDE.md`
 - [ ] First decision records, starting with the accepted decisions in section 10
 - [ ] Correct the .NET version in `README.md`
-- [ ] `build/verify.ps1` with levels 1 and 2; package validation for all seven packages
+- [x] (2026-12-29) `build/verify.ps1` with levels 1 and 2; package validation for all seven packages. Levels 1 and 2 take about a minute
+- [ ] Let the `Build` workflow call `verify.ps1` when level 3 exists. Until then it runs the same steps itself
+- [ ] Before the move to upstream: turn macOS on again in `build.yml`, and add both macOS jobs back to the required checks in `main: always` (D-26)
 - [ ] Playwright project covering login, sign and payment, including cancel and error
 - [ ] Fix `copilot-setup-steps.yml` and the dev container
 - [ ] Add TypeScript to CodeQL, and make CodeQL a required check. Consider GitHub's built-in default setup instead of the workflow file: it needs no file and also covers TypeScript and the workflows themselves. Set up CodeScene
-- [ ] Copilot approvals, limited to `docs/articles/**`: turned on 2026-12-29 for S7. Confirm that the file limit works, then start the sampling log
+- [x] (2026-12-29) Copilot approvals turned on, limited to `docs/articles/**`. The limit was confirmed with PR #17 (S7)
+- [ ] Start the sampling log for changes that Copilot approved
 
 **Exit:** a cloud agent session can run `verify.ps1` successfully from a clean start. Package validation fails on PR #14.
 
