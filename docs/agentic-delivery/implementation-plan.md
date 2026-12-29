@@ -252,7 +252,7 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 
 A design agent starts when Gate 1 passes. It reads the context and proposes an approach: affected packages, public API changes shown as signatures, alternatives, test plan with each criterion mapped to a test, and documentation impact. It checks the proposal against the guardrails and existing decision records.
 
-Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`. High risk is approved by merging a decision record PR, which gives line-by-line comments and a permanent record.
+Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`. High risk is approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. When it is merged, the gate guard sets `gate/design-approved` on the issue.
 
 ### 6.3 Build
 
@@ -283,12 +283,30 @@ If the agent cannot meet a criterion, it says so in the table and stops. It must
 
 **Policy check.** One custom script, run as a required check. It reads the policy file **from `main`, never from the PR**, and verifies:
 
-- the PR links to an issue with the gates approved,
+- the PR links to an issue with the gates approved that this kind of PR needs (table below),
 - the risk level from the changed files, and the right number of approvals for it,
-- that the acceptance verdict exists and passes,
+- that the acceptance verdict passes **and belongs to the current version**: the verdict states the commit it reviewed and the version of the approved requirement, and both must match the PR's latest commit and the issue as approved. A verdict on an earlier version counts as missing,
 - that agent approval is only counted where the policy allows it.
 
-The workflow and script must also come from `main` (a `pull_request_target` trigger that never checks out or runs code from the PR). Otherwise a PR could edit its own gate. The check runs again after every push and every review.
+The workflow and script must also come from `main` (a `pull_request_target` trigger that never checks out or runs code from the PR). Otherwise a PR could edit its own gate.
+
+| Kind of PR | Gates that must be approved first | Approval of the PR |
+|---|---|---|
+| Decision record: changes **only** `docs/decisions/**` | Gate 1. Merging it *is* Gate 2 | One maintainer, never an agent. No acceptance verdict, since nothing is built yet |
+| Low risk | Gate 1, which covers the design | As in 5.3 |
+| All others | Gates 1 and 2 | As in 5.3 |
+
+**When the policy check runs again.** An old green result must never survive a change in what it was based on. Every event below sets the result to *pending* on the latest commit of each affected PR, which blocks merging, and then runs the check again:
+
+| What changed | How the check is started |
+|---|---|
+| New push, or a review given or dismissed | Pull request events |
+| Gate or risk label changed, or the issue edited | Issue events; finds the open PRs linked to the issue |
+| Acceptance review finished | When that workflow completes |
+| Policy file changed on `main` | Push to `main`; all open PRs |
+| `AUTONOMY_FREEZE` changed | GitHub sends no event for variables. The workflow that sets it therefore also starts the check for all open PRs. Someone who changes it by hand starts the check by hand, and a scheduled run catches it if they forget |
+
+Issue events do not belong to a PR, so the check must report its result to the PR's latest commit itself. It should do that as a separate GitHub App, with the ruleset accepting the result only from that app. Otherwise a workflow changed in a PR could report a false result under the same name.
 
 This is the main custom piece. It is needed because rulesets can vary rules by file path but not by label or autonomy level.
 
@@ -407,8 +425,39 @@ GitHub supports level 3 directly. Since October 2026, Copilot's approval can cou
 
 ```yaml
 risk_floor:
-  high: ["**/Certificate*/**", "**/DataProtection/**", "**/StateHandling/**", "**/Cookies/**",
-         "**/Launcher/**", ".github/**", "docs/context/**", "docs/decisions/**", "AGENTS.md", "**/*.csproj"]
+  # The highest matching level wins
+  high:
+    # Certificates, TLS and environments
+    - "src/ActiveLogin.Authentication.BankId.Core/*.cs"          # BankIdBuilder.cs, IBankIdBuilderExtensions.cs, ...
+    - "src/ActiveLogin.Authentication.BankId.AspNetCore/*.cs"
+    - "src/ActiveLogin.Authentication.BankId.AzureKeyVault/**"
+    - "src/**/Certificate*/**"
+    - "src/**/Cryptography/**"
+    - "src/**/BankIdResources/**"                                # bundled root and test certificates
+    # Cookies, state and data protection
+    - "src/**/Cookies/**"
+    - "src/**/DataProtection/**"
+    - "src/**/StateHandling/**"
+    - "src/**/UserContext/**"                                    # device cookies
+    # Login, sign and payment entry points
+    - "src/**/Controllers/**"
+    - "src/**/Auth/**"
+    - "src/**/Sign/**"
+    - "src/**/Payment/**"
+    # App launch
+    - "src/**/Launcher/**"
+    # Dependencies and build
+    - "**/*.csproj"
+    - "**/Directory.Build.props"
+    - "global.json"
+    - "build/**"
+    # The process itself
+    - ".github/**"
+    - "AGENTS.md"
+    - "CLAUDE.md"
+    - "docs/context/**"
+    - "docs/decisions/**"
+    - "docs/agentic-delivery/**"
   low:  ["docs/articles/**", "samples/**", "test/**"]
   default: medium
 autonomy:            # level per change type and gate
@@ -419,6 +468,8 @@ maximum:
   risk/high:         { pull_request: 2, release: 1 }
   release:           2
 ```
+
+**Keeping the list complete.** A path list goes stale when code moves. A small test therefore searches `src/` for security-sensitive calls (TLS and certificate settings, cookies, data protection, antiforgery) and fails if a file that uses them is not covered by `high`.
 
 ### 8.3 Moving up and down
 
@@ -586,7 +637,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Issue forms for bug, feature and task
 - [ ] `requirements-interview` skill, the `intake` workflow and the `intake` custom agent
 - [ ] Gate guard workflow
-- [ ] Policy file with risk floors
+- [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
 - [ ] Design workflow and decision record template
 - [ ] Public project board
 
@@ -597,9 +648,9 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Implementer agent profile and PR template with evidence table
 - [ ] Assignment to Copilot when Gate 2 passes. First create the token as described in 9.2, or use the machine account, and answer S6
 - [ ] Acceptance reviewer workflow
-- [ ] Policy check, first in report-only mode, then required
+- [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
-**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria.
+**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved.
 
 ### Phase 4: Release and Gate 4
 
