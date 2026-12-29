@@ -20,6 +20,14 @@
         <FileVersion Condition="'$(BUILD_BUILDNUMBER)' == ''">$(VersionPrefix).0</FileVersion>
         <FileVersion Condition="'$(BUILD_BUILDNUMBER)' != ''">$(VersionPrefix).$(BUILD_BUILDNUMBER)</FileVersion>
 
+        <!--
+        Every pack compares the public API with the last release and fails on breaking changes.
+        After a release, set the baseline to the new version. If a break is intended, run dotnet pack on the project
+        with /p:ApiCompatGenerateSuppressionFile=true and commit the CompatibilitySuppressions.xml it creates.
+        -->
+        <EnablePackageValidation>true</EnablePackageValidation>
+        <PackageValidationBaselineVersion>13.0.0</PackageValidationBaselineVersion>
+
         <Authors>Active Solution;Peter Örneholm;Elin Fokine;Tobias Lolax;Marcus Abrahamsson</Authors>
         <Company>Active Solution</Company>
         <Copyright>Copyright © 2018-2026 Active Solution</Copyright>
