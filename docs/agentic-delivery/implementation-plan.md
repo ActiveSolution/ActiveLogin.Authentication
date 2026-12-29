@@ -1,0 +1,670 @@
+# Agentic delivery for ActiveLogin: design and implementation plan
+
+| | |
+|---|---|
+| Status | Decisions made 2026-12-29. Phase 0 has started; done items are ticked in section 11. |
+| Last updated | 2026-12-29 |
+| Applies to | `ActiveSolution/ActiveLogin.Authentication` (fork). To be proposed for `ActiveLogin/ActiveLogin.Authentication` (upstream) after the pilot |
+| Source of the method | Evidi Agentic Delivery |
+
+This document explains how each part of the Evidi agentic delivery process can be implemented in this repository, what we recommend, and why. It is meant to be used as the brief when we implement.
+
+**How to read it.** Section 1 is the summary. Section 2 is what we found in the repo. Sections 3 to 9 describe the design. Section 10 is the decision log, section 11 the work plan, and section 12 what is still open.
+
+**Decision status.** D-01 to D-22 in section 10 were made by the project owner on 2026-12-29. D-23 is the project owner's suggestion from the same day; the details are our recommendation and wait for Q8 and Q9. D-24 and D-25 were decided by the project owner the same day; how D-25 is set up is our recommendation. Numbers marked *proposed* (thresholds, sampling, caps) are starting points to be tuned. Facts marked *(verify)* could not be confirmed in documentation and have a spike in section 11.
+
+---
+
+## 1. Summary
+
+**Goal.** Agents do most of the work. People decide on requirements, priorities, risk and approvals. The repository is a public showcase of that process.
+
+**The design in seven points**
+
+1. **GitHub holds all state.** Issues, labels, pull requests, rulesets, environments and files in the repo. No separate portal or database.
+2. **Four gates on every change:** Ready, Design, Pull request, Release. Risk decides how a gate is carried out, not whether it exists.
+3. **Three kinds of worker, each used for what it is good at:**
+   - *GitHub Agentic Workflows* (gh-aw) for event-driven work: intake, design proposals, acceptance review, context upkeep, reports.
+   - *Copilot cloud agent* for writing code.
+   - *Ordinary GitHub Actions and rulesets* for enforcement.
+4. **Agents advise, deterministic rules enforce.** An agent's opinion never unlocks a merge by itself. A ruleset, a required check or an environment does.
+5. **One knowledge base** in the repo for people and agents. `AGENTS.md` is the map; the content lives in `docs/`.
+6. **Agents prove their work** with one command that covers build, tests, public API compatibility and a real browser login against the simulated BankID service.
+7. **Autonomy is earned per change type** and lives in a reviewed policy file. Everything starts at level 1 except the published user documentation, where Copilot may approve pull requests from the start (level 3). Release to nuget.org always keeps a person.
+
+**What needs custom code.** Little: one policy check for pull requests, one gate guard for issues, one verification script and one metrics script. Everything else is GitHub configuration, Markdown or CodeScene.
+
+**Start with intake and verification, not with faster coding.** Upstream data (section 2.2) shows that work waits before a pull request exists, not during review.
+
+```mermaid
+flowchart LR
+    R[Request<br/>issue form or chat] --> I[Intake agent<br/>asks, writes criteria]
+    I --> G1{{Gate 1<br/>Ready}}
+    G1 --> D[Design agent<br/>proposes approach]
+    D --> G2{{Gate 2<br/>Design}}
+    G2 --> B[Copilot cloud agent<br/>code, tests, docs]
+    B --> V[Checks and<br/>review agents]
+    V -->|fails| B
+    V --> G3{{Gate 3<br/>Pull request}}
+    G3 --> P[Preview package]
+    P --> G4{{Gate 4<br/>Release}}
+    G4 --> N[nuget.org]
+    N --> S[Demo site<br/>our production]
+    S --> L[Operate and learn]
+    L -->|new issues| R
+    K[(Quality context<br/>in the repo)] -.-> I & D & B & V
+    L -.->|corrections become rules| K
+```
+
+---
+
+## 2. Where we start
+
+### 2.1 What the first experiments taught us
+
+The repo already had two gh-aw workflows (`issue-triage`, `issue-agent-assignment`). They took issue #11, facial recognition step-up, to draft PR #14. This is the most useful evidence we have.
+
+| What happened | What it tells us | Addressed by |
+|---|---|---|
+| Issue #11 had no acceptance criteria. Triage still called it suitable for an agent. | Readiness must be a gate, not an opinion. | D-07, D-08 |
+| Triage said Api, Core, AspNetCore and docs were affected. The PR changed one file in Api plus one test. | Nothing checked the result against the intent. | D-15 |
+| Two rules quoted in the issue (`face` cannot be the only option; `stepUp` cannot be combined with `mrtd`) were documented in comments but not enforced in code. | Criteria need to be individually testable. | D-08, D-15 |
+| The PR added an optional constructor parameter. That is a **binary breaking change**, and nobody was told. | API compatibility must be checked by a tool. | D-13 |
+| CI on the PR waited for a manual "approve and run". | The agent never saw the CI result. | D-14 |
+| The PR was opened in the name of the person who owns the token. | That person's approval does not count on the PR. | D-12 |
+| One run failed because the compiled `.lock.yml` was out of date. | Compiling must be checked in CI. | D-04 |
+
+For comparison, upstream issue `ActiveLogin/ActiveLogin.Authentication#576` describes the same feature with 15 acceptance criteria. That is the quality level intake should produce.
+
+We tested the breaking-change finding: running .NET's built-in package validation against version 13.0.0 passes on the current code and fails on PR #14 with error `CP0002` (the old constructor is gone).
+
+### 2.2 Baseline
+
+Measured on 2026-12-29.
+
+| Measure | Value | Comment |
+|---|---|---|
+| Upstream: issue opened to closed | median **48 days** (last 60 closed issues) | Includes issues closed without a code change |
+| Upstream: PR opened to merged | median **2.1 hours** (59 PRs by people, Jan 2025 to Dec 2026) | Review is not the bottleneck today |
+| Release build, local | about 10 s | Fast enough for an agent's inner loop |
+| All 331 tests, local, projects in parallel | about 13 s, all pass | Same |
+| Line coverage by each project's own tests | Api 79 %, UAParser 88 %, AspNetCore 63 %, Core 32 %, AzureKeyVault 31 % | Core is also exercised by the AspNetCore tests (49 %) |
+| Projects with no test project | AzureMonitor, QRCoder | |
+| Cost of one triage run | about 17 AI credits, roughly USD 0.17 | One observation |
+
+### 2.3 Strengths to build on
+
+- **BankID can be simulated.** We ran the MVC sample with `UseSimulatedEnvironment` and completed a QR login in a browser, without a certificate or phone. Agents can therefore verify real user flows.
+- Build and tests are fast and run with standard `dotnet` commands.
+- Warnings are errors, nullable is on, and CI covers Windows, macOS and Linux.
+- An organization ruleset already requests Copilot code review on PRs to `main`.
+
+### 2.4 Gaps to close
+
+As found on 2026-12-29, before any changes. Section 11 shows what has been closed since.
+
+- `main` has no branch protection beyond the Copilot review request.
+- GitHub Actions is allowed to approve pull requests in the repo settings.
+- Secret scanning and push protection are off.
+- There is no `AGENTS.md`, no decision records and no written coding or security guidelines.
+- `README.md` says .NET 8, while the projects target .NET 10. This is exactly the drift that misleads agents.
+- `copilot-setup-steps.yml` installs gh-aw but not the .NET SDK version from `global.json`. The dev container is still on .NET 6.
+- The `Release` workflow is disabled in the fork. Its file pattern `?.*` seems to match only one-digit major versions, which should be checked before Phase 4. How releases are published today needs to be confirmed (Q4).
+- CodeQL covers C# but not the TypeScript client.
+
+---
+
+## 3. Which GitHub feature does what
+
+| Need | We use | Why this one |
+|---|---|---|
+| Structured requests | Issue forms, issue types | Built in; the form can set type and labels |
+| Reacting to events with an agent | GitHub Agentic Workflows | Generally available since October 2026. The agent has read access only; writes go through declared "safe outputs" in a separate job, after a threat scan |
+| Writing code | Copilot cloud agent | Own environment and branch, cannot approve or merge, runs CodeQL, secret and dependency checks itself |
+| First review | Copilot code review | Already enabled for the organization |
+| Stopping a merge | Rulesets with required checks and required reviewers | Cannot be talked around by an agent |
+| Path-based ownership | "Required reviewer" ruleset rule | Requires a named team for given file patterns |
+| Stopping a release | Environment with required reviewers | Named approver, logged, can block self-approval |
+| Release integrity | nuget.org trusted publishing, immutable releases | No long-lived API key; tag and files cannot change |
+| Planning view | GitHub Projects | One public board over the same issues |
+| Code health | CodeScene | Free for open source, supports C# and TypeScript |
+
+### Event-driven agents: the three options
+
+| | gh-aw | Copilot cloud agent | Own script calling a model |
+|---|---|---|---|
+| Good at | Read, judge, comment, label, propose | Multi-file changes with build and test | Anything |
+| Write access | Only declared outputs | One branch, one draft PR | Whatever we build |
+| Cost cap | Per run and per day | Budget in Copilot settings | Build ourselves |
+| Our use | Intake, design, acceptance review, upkeep | Build stage | Avoid |
+
+---
+
+## 4. The quality context
+
+The context has five layers. Each gets one home, used by people and agents alike.
+
+| Layer | Location | Content for ActiveLogin |
+|---|---|---|
+| Domain knowledge | `docs/context/domain/` | BankID concepts and glossary, order lifecycle, hint codes, API rules, links to official BankID pages |
+| Architecture | `docs/context/architecture.md`, `docs/decisions/` | Package boundaries, extension points, flows (from `bankid-architechture.md`), decision records |
+| Engineering guidelines | `docs/context/engineering.md` | Coding standards, test strategy, definition of done, golden examples as links to real code |
+| Guardrails | `docs/context/guardrails.md` | What must never happen (below) |
+| Agent setup | `AGENTS.md`, `.github/agents/`, `.github/skills/`, `.github/instructions/` | How agents find and use the rest |
+
+**`AGENTS.md` is a map, not a manual.** Aim for under 150 lines: what the repo is, the verify command, the absolute rules and where to read more. Copilot cloud agent and Copilot code review both read it. `CLAUDE.md` contains only an import of `AGENTS.md`, so there is one source.
+
+**First guardrails to write down**
+
+- Never log personal identity numbers, tokens, order references or certificates.
+- No breaking change to a public API without the breaking-change process and an entry in `BREAKINGCHANGES.md`.
+- No new third-party dependency without human approval.
+- No weakening of certificate validation, TLS, state protection or cookies.
+- Changes to app launch or device detection need a check on real devices, which agents cannot do.
+
+**How it stays up to date**
+
+| When | How | Type |
+|---|---|---|
+| In every PR | Definition of done includes affected docs. The acceptance reviewer checks it. | Agent |
+| In every PR | Link check, and a check that documented .NET versions match the projects | Deterministic |
+| Weekly | A *context gardener* reads merged PRs and human review comments. When a correction would apply again, it opens a PR with a rule. | Agent, human approves |
+| Weekly | A *BankID watch* compares official BankID API changes with our domain docs and opens an issue | Agent |
+
+Every new rule goes through a PR. Agents propose rules and people accept them. If a rule can be a test, analyzer or linter setting, it should be that instead of text.
+
+> **Security note.** Copilot code review reads instructions from the PR's own branch. A PR could therefore change the rules it is reviewed against. All context, agent and workflow files are high risk for that reason (section 5).
+
+---
+
+## 5. Risk and complexity
+
+These are two different questions, so they are two different labels.
+
+- **Risk** = how bad is it if this is wrong? It controls the **gates**.
+- **Complexity** = how hard is it to do? It controls **how the work is done**: whether to split it, which model to use, and whether an agent should do it at all.
+
+### 5.1 Risk levels
+
+| Label | Meaning | Examples here |
+|---|---|---|
+| `risk/low` | Cannot affect applications using the packages | Docs, tests, samples |
+| `risk/medium` | Affects behaviour, but not security or compatibility | New optional setting, UI text, Azure Monitor events |
+| `risk/high` | Security, identity, compatibility or the process itself | Certificates, TLS, cookies, state, data protection, app launch, public API breaks, dependencies, workflows, policy, context |
+
+Prototypes live on branches that are never merged.
+
+### 5.2 How risk is set
+
+1. **Floor from file paths.** A path list in the policy file gives the lowest allowed level. This is deterministic.
+2. **Agent assessment.** Intake proposes a level with reasons. It can raise the level above the floor, never lower it.
+3. **Recalculated on the PR** from the files actually changed. If the level went up, the stricter rules apply and earlier gates may have to be repeated.
+4. **People can raise it at any time.** Lowering it needs a maintainer, with a reason in a comment.
+
+Most of `src/` in a login library is sensitive. We should expect many high-risk changes and be open about it: full agent approval will only suit a small share of the work here.
+
+### 5.3 What risk changes
+
+| | Low | Medium | High |
+|---|---|---|---|
+| **1 Ready** | Maintainer confirms need and approach in one step | Maintainer confirms | Maintainer confirms; security considerations written down |
+| **2 Design** | Covered by gate 1 (short approach note) | Maintainer approves a design comment on the issue | Decision record in its own PR, approved by a maintainer |
+| **3 Pull request** | 1 approval; reviewer looks at test evidence. For `docs/articles/**` only, the approval may be Copilot's (section 8) | 1 approval; reviewer looks at evidence and the main code | 2 approvals, one from the maintainer team; full code review; device check if relevant |
+| **4 Release** | Person | Person | Person, with a security note in the release |
+
+| Complexity | What happens |
+|---|---|
+| `complexity/low` | Agent builds |
+| `complexity/medium` | Agent builds; design states the steps |
+| `complexity/high` | Must be split into sub-issues that are low or medium, or be led by a person |
+
+---
+
+## 6. The process, stage by stage
+
+### 6.1 Intake and Gate 1: Ready
+
+**Two ways in, one skill.** Both use the same `requirements-interview` skill, so quality does not depend on the channel.
+
+- *Asynchronous:* the stakeholder fills in an issue form, and the intake agent asks follow-up questions as comments. Works for the public.
+- *Interactive:* an `intake` custom agent in Copilot interviews the stakeholder and creates the issue. Best for our own people.
+
+**Rules for the agent.** At most three questions per round and two rounds, then it hands over to a maintainer. It never invents answers. It searches for duplicates and links affected code and docs.
+
+**Result.** The agent rewrites the issue into this structure and keeps the original request at the bottom:
+
+```markdown
+## Need            who, what problem, why it matters
+## Acceptance criteria
+- [ ] AC1  Given ... when ... then ...
+- [ ] AC2  ...
+## Out of scope
+## Constraints     with links to the BankID documentation
+## Impact          packages, public API, docs, samples
+## Assessment      risk, complexity, and the reasons
+```
+
+**Definition of ready:** the need and value are clear, every criterion can be tested and has an ID, scope limits are stated, risk and complexity are set, and there are no open questions.
+
+**Gate.** The agent sets `gate/ready-proposed`. A maintainer sets `gate/ready-approved`. A small workflow (*gate guard*) checks that the person is allowed to do so and otherwise removes the label. If the issue text is edited after approval, the approval is removed. Without this, an outside author could change the requirement after it was approved.
+
+### 6.2 Design and Gate 2
+
+A design agent starts when Gate 1 passes. It reads the context and proposes an approach: affected packages, public API changes shown as signatures, alternatives, test plan with each criterion mapped to a test, and documentation impact. It checks the proposal against the guardrails and existing decision records.
+
+Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`. High risk is approved by merging a decision record PR, which gives line-by-line comments and a permanent record.
+
+### 6.3 Build
+
+When Gate 2 passes, the issue is assigned to Copilot cloud agent. It works on its own branch and runs the verify command (section 7) until it passes. It opens a draft PR containing an **evidence table**:
+
+```markdown
+| Criterion | Test or evidence | Result |
+|---|---|---|
+| AC1 | Requirement_Tests.FaceOnly_Throws | pass |
+```
+
+If the agent cannot meet a criterion, it says so in the table and stops. It must not change the criterion.
+
+### 6.4 Review and Gate 3: Pull request
+
+| # | Check | Type | Blocks merge |
+|---|---|---|---|
+| 1 | Build and tests on three operating systems | Deterministic | Yes |
+| 2 | Public API compatibility | Deterministic | Yes |
+| 3 | End-to-end login against simulated BankID | Deterministic | Yes |
+| 4 | CodeQL, secret scanning, dependency review | Deterministic | Yes |
+| 5 | CodeScene Code Health | Deterministic | Yes, when confirmed *(verify)* |
+| 6 | Copilot code review | Agent | Comments must be resolved |
+| 7 | Acceptance review, criterion by criterion | Agent | Through check 8 |
+| 8 | **Policy check** | Deterministic | Yes |
+
+**Acceptance reviewer.** A gh-aw workflow that did not write the code and preferably uses another model. It reads the approved criteria and the diff, and gives a verdict per criterion with evidence. PR #14 would have been stopped here.
+
+**Policy check.** One custom script, run as a required check. It reads the policy file **from `main`, never from the PR**, and verifies:
+
+- the PR links to an issue with the gates approved,
+- the risk level from the changed files, and the right number of approvals for it,
+- that the acceptance verdict exists and passes,
+- that agent approval is only counted where the policy allows it.
+
+The workflow and script must also come from `main` (a `pull_request_target` trigger that never checks out or runs code from the PR). Otherwise a PR could edit its own gate. The check runs again after every push and every review.
+
+This is the main custom piece. It is needed because rulesets can vary rules by file path but not by label or autonomy level.
+
+**Failure loop.** Failed checks go back to the agent, at most three times. Then a person takes over and the issue gets `needs-human`.
+
+### 6.5 Release and Gate 4
+
+1. Every merge to `main` publishes a **preview package** to GitHub Packages.
+2. A release agent drafts release notes, a version proposal and the breaking-change section as a PR.
+3. A maintainer starts the release workflow. It waits in a `nuget-org` environment for approval from someone other than the person who started it.
+4. After approval, the package is published through trusted publishing, and an immutable GitHub release is created.
+
+Gate 4 always needs a person, because every package here is part of a login solution.
+
+### 6.6 Operate and learn
+
+A library has no production environment of its own. We plan to use the public demo site, [demo.activelogin.net](https://demo.activelogin.net), as ours (D-23), if its owners agree (Q8). It is a real application in Azure App Service that runs the published packages and is open to anyone.
+
+**Why it fits**
+
+- It uses the packages the way a customer does, for login, sign, payment and ID card verification.
+- Its front page shows which Active Login version it runs (13.0.0 on 2026-12-29, the latest release).
+- Users already treat it as the reference. Upstream bug reports #508, #533 and #543 all say the problem was reproduced there.
+- Its page `/Debugger/Info` shows how the library identifies a given browser and how it would open the BankID app. It takes the browser signature as a parameter. We tried four mobile browsers and each gave a readable answer in about 0.3 s. App launch and device detection is what those three reports are about, so this is a cheap check in the right place.
+
+**What it does not show.** It is one site with one configuration and demo traffic. Customers' own setups, traffic levels and certificates stay invisible to us, so bug reports remain the most important signal.
+
+**The loop**
+
+```mermaid
+flowchart LR
+    REL[Published release] --> UP[Demo site upgraded<br/>person approves]
+    UP --> CHK[Checks from outside<br/>and telemetry]
+    CHK -->|deviation| AG[Agent analyses,<br/>opens an issue]
+    AG --> G1{{Gate 1<br/>Ready}}
+    G1 --> FIX[Normal process] --> REL
+```
+
+**During the pilot, only half of the loop runs.** The demo site runs published packages, and the fork does not publish any. Signals from the site can start work in the fork, but a fix made in the fork does not reach the site. The full loop runs after the move to upstream.
+
+**Three steps, each useful on its own**
+
+| Step | What | Needs |
+|---|---|---|
+| 1. Check from outside | A scheduled workflow with ordinary requests: do the pages answer, is the version the latest release, does `/Debugger/Info` give the expected result for a fixed list of browsers | Nothing beyond the public site |
+| 2. Read telemetry | A scheduled job runs a **fixed set of queries** against Application Insights and passes only totals to an agent: failed logins by error code, exceptions, response times, compared with the week before | Read access in Azure (Q8) |
+| 3. Follow the release | After each release: upgrade the site, run step 1, compare step 2 before and after. If it got worse, roll back and open an issue | Agreement with the site's owners (Q8), upstream |
+
+The repo already has a workbook with queries for step 2 (`samples/AzureProvisioningSample/ActiveLogin-Monitor.json`) and describes the events in `docs/articles/monitor.md`.
+
+**Rules for using the site**
+
+- **Automation never starts a BankID order there.** Checks only read pages. Full login flows are tested against simulated BankID (section 7).
+- **No personal data leaves Azure.** Depending on its settings, the library's event listener can log details derived from the personal identity number. How the demo site is configured is for its owners to describe (Q9). The rule is the same either way: we treat telemetry as if it could hold personal data. Agents and public issues get totals and error codes, never single events, names, IP addresses or order references.
+- **Agents get read access only.** Changing or redeploying the site needs a person.
+- **Text in telemetry is untrusted.** Visitors control values such as the browser signature, so it could contain instructions aimed at an agent.
+- One deviation gives one issue. A repeat becomes a comment on it, not a new issue.
+
+**All signals**
+
+| Signal | Reaction |
+|---|---|
+| Demo site down, on an old version, or giving an unexpected device detection result | Workflow opens an issue |
+| More failed logins or exceptions on the demo site | Agent analyses the totals and recent releases, and opens an issue |
+| Nightly end-to-end run fails | Agent analyses the log and opens an issue |
+| Dependency or code scanning alert | Triage agent sets risk and proposes a fix |
+| BankID API change | BankID watch opens an issue |
+| New bug reports | Normal intake |
+| Certificates bundled for the test environment near expiry | Scheduled check opens an issue |
+
+These issues enter at Gate 1 like all others.
+
+---
+
+## 7. How agents verify their own work
+
+One command, the same for people, agents and CI: `./build/verify.ps1`.
+
+| Level | What it proves | Tool | Status today |
+|---|---|---|---|
+| 1 | It compiles and unit tests pass | `dotnet build`, `dotnet test` | Works, under 30 s |
+| 2 | No unintended API break | .NET package validation against the last release | Works, passes on all seven packages against 13.0.0 |
+| 3 | Login, sign and payment work in a browser | Playwright with simulated BankID | Login verified by hand; tests to be written |
+| 4 | Code Health did not drop | CodeScene | To be set up |
+| 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | To be built |
+
+**What agents cannot verify:** switching to the BankID app on real phones, and behaviour of the live BankID service. Changes in those areas get the label `needs-device-check` and a checklist for a person. Once a release runs on the demo site (section 6.6), that is a good place for a person to repeat the check on real phones.
+
+The cloud agent also needs a working environment: `copilot-setup-steps.yml` must install the .NET version from `global.json`, restore packages and install Playwright browsers. Copilot's built-in browser tool can reach `localhost`, which fits the simulated flow.
+
+---
+
+## 8. Approval by agents: earned autonomy
+
+### 8.1 Levels
+
+| Level | Who approves | How it works on GitHub |
+|---|---|---|
+| 1 | Human approves | A person's approval is required. Agent verdicts are recorded for comparison only. |
+| 2 | Agent proposes, human confirms | The agent's verdict and evidence are the basis. The person confirms. |
+| 3 | Agent approves, human samples | Copilot approval counts, limited to allowed file patterns. A sample is reviewed afterwards. |
+| 4 | Agent approves, human informed | As level 3, with a weekly summary instead of samples. |
+
+GitHub supports level 3 directly. Since October 2026, Copilot's approval can count as a required approval, and it can be limited to file patterns. **Every** changed file has to match a pattern. It is off by default.
+
+**Starting point.** All change types start at level 1, with one exception: changes that touch **only `docs/articles/**`** start at level 3 at the pull request gate. The need is still approved by a person at Gate 1.
+
+- *Not included:* `README.md` (it ships inside the packages), `BREAKINGCHANGES.md`, `SECURITY.md`, `AGENTS.md`, `docs/context/**` and `docs/decisions/**`.
+- *Sampling (proposed):* a maintainer reads the first five after merge, then one in three, and at least one a week. Results are recorded, since this change type has no track record yet.
+- *Known risk:* these articles include certificate and configuration instructions, and in the upstream repo they are published when merged. Wrong security advice could go live before anyone reads it. Before the move to upstream, review the sampling results and decide whether level 3 stays.
+- *Deliberate exception:* starting everything at level 1 is the more cautious choice. D-18 explains why we did not, and it is worth explaining in the showcase.
+
+### 8.2 Policy file
+
+`.github/agentic-policy.yml` is the single source for who may approve what. Illustration:
+
+```yaml
+risk_floor:
+  high: ["**/Certificate*/**", "**/DataProtection/**", "**/StateHandling/**", "**/Cookies/**",
+         "**/Launcher/**", ".github/**", "docs/context/**", "docs/decisions/**", "AGENTS.md", "**/*.csproj"]
+  low:  ["docs/articles/**", "samples/**", "test/**"]
+  default: medium
+autonomy:            # level per change type and gate
+  default:           { ready: 1, design: 1, pull_request: 1, release: 1 }
+  user-docs:         { ready: 1, design: 1, pull_request: 3, release: 1 }   # only docs/articles/**
+  tests-only:        { ready: 1, design: 1, pull_request: 1, release: 1 }
+maximum:
+  risk/high:         { pull_request: 2, release: 1 }
+  release:           2
+```
+
+### 8.3 Moving up and down
+
+**Up.** Proposed criteria, to be tuned as we get data. For one change type and one gate:
+
+- at least 10 consecutive changes over at least 4 weeks,
+- the agent's recorded verdict matched the human decision in at least 95 % of them, and never passed something a person rejected for correctness or security,
+- no reverts or bugs traced to them,
+- Code Health and coverage not lower.
+
+A person opens a PR against the policy file and the maintainer team approves it.
+
+**Down.** Automatic. A revert, an escaped bug or a security finding sets the repository variable `AUTONOMY_FREEZE`. The policy check then requires human approval everywhere. The change type goes back to level 1 until someone raises it again. This includes user documentation. Until the policy check exists (Phase 3), freezing means turning off Copilot approvals in the repo settings by hand.
+
+**Next candidate:** test-only changes. High-risk changes never go above level 2.
+
+---
+
+## 9. Security, identity and cost
+
+### 9.1 Main threats in a public repo
+
+| Threat | Protection |
+|---|---|
+| Instructions hidden in an issue or comment by an outsider | gh-aw ignores content from non-members on public repos by default. **Intake is the exception**, because it must read outsiders. It therefore gets no secrets, and may only comment, label and edit its own issue. |
+| Requirement changed after approval | Gate guard removes the approval on edit |
+| Agent changes its own rules | Context, workflow and policy files are high risk and need the maintainer team |
+| Agent changes a workflow to read secrets | The repo holds no secrets. When Phase 3 needs one, it goes in an environment limited to `main`, so a PR branch cannot reach it (9.2). |
+| Agent approves its own work | Actions may not approve PRs; Copilot approvals limited to `docs/articles/**`; policy check reads policy from `main` |
+| Personal data from the demo site ends up in a public issue | Fixed queries that return totals only; the agent never gets access to raw events (6.6) |
+| Access to Azure is misused | Read-only role on the telemetry only, short-lived sign-in from GitHub without a stored key, limited to `main` |
+| Agent opens a PR upstream by mistake | Agent instructions and `gh repo set-default` point to the fork |
+
+### 9.2 Who the agent is
+
+Assigning work to Copilot from a workflow needs a personal access token; GitHub App tokens are rejected. The PR is then attributed to the token's owner, and **that person cannot approve it**. With a maintainer's token, we lose that maintainer as a reviewer.
+
+**Decision (D-12).** The pilot runs on the maintainer's token. A dedicated machine account, with a Copilot seat and write access to this repo only, replaces it before the move to upstream. During the pilot:
+
+- another maintainer approves every agent PR, normally the second approver (D-24). High-risk PRs need two others, which with a team of three means **both** of them. If one is away, high-risk agent PRs wait,
+- agent work shows up under the maintainer's name, so PRs opened by agents get the label `agent-pr` to keep the metrics correct.
+
+**Solo period (D-25).** At first the project owner works alone, so nobody else is there to approve. GitHub never lets a person approve their own PR, and agent PRs count as the owner's while they use the owner's token. Until a second maintainer is active:
+
+- the rules for `main` are split into two rulesets:
+  - *Always:* PR required, `Build` checks pass, conversations resolved, no force push or deletion. No exceptions, not even for admins.
+  - *Approval:* one approval, latest push approved by someone else. Repository admins may bypass this one, and only when merging a PR.
+- the owner reads the change and then merges with the bypass. That merge **is** the human approval at Gate 3, and GitHub records it as a bypass,
+- for high-risk changes the owner also writes a short comment on what was checked, since the second approval is missing,
+- if the policy check (Phase 3) is in place before the solo period ends, it must accept this. Otherwise it would block every PR for lack of approvals.
+
+This is weaker than the target: nobody but agents gives a second opinion. It ends when a second maintainer is active, and at the latest before the move to upstream. Ending it means removing the bypass from one ruleset. Getting the machine account earlier (D-12) should let the owner approve agent PRs the normal way even when working alone; S4 will confirm that.
+
+**Accepted risk: token plus automatic CI (D-14).** CI runs on agent PRs without a click from the start. A workflow file changed on an agent's branch could read a token stored as a repository secret. The token acts as a real person, so the damage could reach everything that person's token allows. The first token was therefore removed on 2026-12-29, and until Phase 3 there is nothing to steal. What remains is that such a workflow could give itself write access inside this repo, for example to labels and other branches, but not push to `main` or approve a PR. When agents are assigned work in Phase 3 and a token is needed again:
+
+1. use a fine-grained token limited to this one repository, with a short lifetime,
+2. move it to an environment that only `main` can use (depends on spike S6),
+3. keep the default workflow token read-only, as it is today.
+
+### 9.3 Cost
+
+- gh-aw's default cap is 1,000 AI credits (about USD 10) per run and 5,000 per workflow and day. The triage run used 17. Start at **100 per run and 500 per day**, and adjust with `gh aw logs`.
+- Set a Copilot budget for the machine account.
+- Show the cost of each change in the metrics.
+
+### 9.4 Metrics
+
+One speed target and one quality target.
+
+| | Metric | Baseline |
+|---|---|---|
+| **Speed target** | Median time from Gate 1 approved to released | None yet; issue to closed is 48 days upstream |
+| **Quality target** | Share of merged PRs that are reverted or need a fix | To be calculated |
+| Supporting, demo site | Days from release to running on the demo site; share of logins that fail for technical reasons; time from deviation to issue | To be collected; the first one after the move to upstream |
+| Supporting | Waiting time per gate, rework rounds per PR, agent and human agreement, share of agent PRs, Code Health, coverage, AI cost per change | To be collected from the first change |
+
+A weekly workflow collects these from the GitHub API and `gh aw logs` and publishes a report as an issue. A public dashboard page can be built from the same data later.
+
+---
+
+## 10. Decision log
+
+| ID | Decision | Status | Why | Alternatives rejected | Reconsider when |
+|---|---|---|---|---|---|
+| D-01 | Use built-in GitHub features first; custom code only where GitHub has a gap | Decided | Easy for others to copy; little to maintain | Own portal or orchestrator | A gap keeps costing us time |
+| D-02 | Pilot in the fork, then propose the process to upstream, which would be the final showcase | Decided (2026-12-29) | Safe place to fail; upstream has real users | Start upstream: mistakes would affect users. Stay in the fork: fewer real requests to show the process on | Phase 4 exit criteria are met, or upstream's maintainers prefer something else |
+| D-03 | gh-aw for event-driven agents, Copilot cloud agent for code | Decided (2026-12-29) | Each is safest at its own task; both worked in our tests | gh-aw for everything: weaker for longer coding. Copilot for everything: no event triggers or typed outputs | Assignment by token stays troublesome |
+| D-04 | Pin the gh-aw version; CI fails if `.lock.yml` is out of date | Decided (2026-12-29) | A stale lock file already caused a failed run | Trust people to remember | - |
+| D-05 | One knowledge base in `docs/`, with `AGENTS.md` as the map | Decided (2026-12-29) | One source for people and agents; reviewed like code | Wiki: no PR review. Separate AI docs: drift apart | - |
+| D-06 | Rules are proposed by agents and accepted by people through PRs | Decided (2026-12-29) | Keeps context current without letting agents rewrite their own rules | Agents may approve rule changes | Not planned; also excluded from level 3 for docs |
+| D-07 | Labels carry gate state, risk and complexity | Decided (2026-12-29) | Public, portable to upstream, logged with a name, can trigger workflows | *Issue fields:* shared by the whole organization and hidden from the public by default. *Project status:* harder to trigger on. *Environments for gates 1 and 2:* approval sits on a run page, not on the issue | Issue status leaves preview |
+| D-08 | Requirement lives in the issue body with numbered, testable criteria | Decided (2026-12-29) | Everyone, including the coding agent, reads the same text | Separate spec files: heavy for small changes | Specs become too long |
+| D-09 | Risk and complexity are separate; risk drives gates | Decided (2026-12-29) | A one-line certificate change is easy but dangerous | One combined score | - |
+| D-10 | Risk has a floor from file paths; agents can only raise it | Decided (2026-12-29) | Not open to persuasion | Agent-only assessment | The floor is often wrong |
+| D-11 | All gates apply to all changes; low risk combines gates 1 and 2 | Decided (2026-12-29) | Keeps the promise of four gates without slowing small changes | Skip gates for low risk; full ceremony for all | - |
+| D-12 | Pilot on the maintainer's token; dedicated machine account before the move to upstream | Decided (2026-12-29) | No setup before the pilot can start | Machine account from the start (was recommended): all maintainers could approve. Keep the token for good: agent work stays under a person's name | A second approver is hard to find, or before upstream at the latest |
+| D-13 | .NET package validation as a required check | Decided (2026-12-29) | Built in; caught a real break in PR #14 | Public API analyzer files: more upkeep. Agent review only: missed it | - |
+| D-14 | CI runs on agent PRs without a click from the start | Decided (2026-12-29) | Agents need the CI result to correct themselves | Wait until secrets are in protected environments (was recommended): avoids the risk in 9.2. Keep the click: a person is needed for each push | An agent PR changes a workflow file unexpectedly, or S6 shows the token cannot be protected |
+| D-15 | Separate acceptance reviewer that checks each criterion | Decided (2026-12-29) | Code review finds bugs, not missing scope | Rely on Copilot code review | - |
+| D-16 | One custom policy check as a required check | Decided (2026-12-29) | Rulesets cannot use labels or autonomy levels | Separate rulesets per path only | GitHub adds label conditions |
+| D-17 | CodeScene for Code Health | Decided (2026-12-29) | Free for open source; supports C# and TypeScript | GitHub Code Quality: more native, with coverage rules in preview, but licence cost for public repos is unclear | The check cannot block merges |
+| D-18 | Everything starts at level 1, except `docs/articles/**`, which starts at level 3 at the pull request gate; agent verdicts are recorded from day one | Decided (2026-12-29) | Shows agent approval in practice on the change type with least impact on the code | Everything at level 1 (was recommended): gives a track record first | Sampling finds an error that mattered, and always before the move to upstream |
+| D-19 | Release to nuget.org always needs a person | Decided (2026-12-29) | Login library with many users | Automatic patch releases | Not planned |
+| D-20 | Trusted publishing and immutable releases | Decided (2026-12-29) | No stored key; nuget.org announced a 30-day limit for new API keys from August 2026 | Stored API key | - |
+| D-21 | Playwright end-to-end tests on the simulated environment | Decided (2026-12-29) | Proves real flows without BankID hardware | BankID test environment in CI: external dependency, needs a person with the app | - |
+| D-22 | Process documents and agent output in English | Decided (2026-12-29) | Public international project; existing docs are English | Swedish, as in some current issues | - |
+| D-23 | The demo site is our production environment for Operate and learn, if its owners agree; agents only read from it | Suggested by the project owner (2026-12-29); details and access to confirm (Q8, Q9) | A real, public application on the published packages, already used to reproduce bugs | *No production environment:* leaves the last stage mostly theory. *New site for the pilot:* could run the fork's own builds and close the loop earlier, but costs setup and has no real users | The pilot needs the full loop before the move to upstream, or access cannot be arranged |
+| D-24 | Maintainer team of three in the fork: the project owner, a second approver for agent PRs and a third maintainer | Decided (2026-12-29); people to be confirmed | Smallest team that can approve high-risk agent PRs while the pilot uses the project owner's token | A larger team: more slack, can be added later | High-risk PRs wait because someone is away, or the machine account is in place (D-12) |
+| D-25 | Solo period first: the project owner can merge without another person's approval, but never without a PR and passing checks | Decided (2026-12-29), temporary | One person works on the project at first, and GitHub does not allow approving your own PR | *Require no approvals at all:* simpler, but any token that can merge could then do so without a person, and the exception would leave no trace. *Wait for a second maintainer:* stops the work | A second maintainer is active, and at the latest before the move to upstream |
+
+---
+
+## 11. Work plan
+
+Each phase ends with something that can be shown. A phase starts when the previous one meets its exit criteria.
+
+### Phase 0: Safe foundation
+
+- [x] (2026-12-29) Settle the questions in section 12 that block this phase (Q3)
+- [ ] Decide whether to enable `CodeQL` in the fork. It is off because the repo is a fork, and Gate 3 counts on it (6.4)
+- [x] (2026-12-29, `main: always`) Ruleset *Always* for `main`: PR required, conversations resolved, all `Build` checks, no force push or deletion, no bypass. `Test` is not required: it is disabled in the fork, and `Build` runs the same tests
+- [x] (2026-12-29, `main: approval`) Ruleset *Approval* for `main`: 1 approval, last push approved by someone else, bypass for repository admins on PRs only (D-25)
+- [ ] Required reviewer rule: maintainer team for high-risk paths, when the solo period ends
+- [x] (2026-12-29) Turn off "Allow GitHub Actions to create and approve pull requests". It is one setting for both, so workflows can no longer **open** PRs with their built-in token either (Q10)
+- [x] (2026-12-29) Turn on secret scanning and push protection. The broader search for generic private keys is left off, since the repo contains BankID test certificates on purpose
+- [x] (2026-12-29) Create labels: `gate/ready-proposed`, `gate/ready-approved`, `gate/design-proposed`, `gate/design-approved`, `risk/low`, `risk/medium`, `risk/high`, `agent-pr`, `needs-human`, `needs-device-check`. The `complexity/*` labels already existed
+- [x] (2026-12-29) Remove the stored token `GH_AW_AGENT_TOKEN`. Only the old assignment workflow used it, so the repo now holds no secrets. A new, limited one is created in Phase 3 (9.2)
+- [x] (2026-12-29) Turn off "Require approval for workflow runs" for the cloud agent (D-14). The agent's firewall stays on
+- [x] Name the maintainer team and a second approver for agent PRs (D-24)
+- [ ] When the solo period ends: confirm the two other maintainers, create the team with write access to the fork (no team has access today), and remove the bypass
+- [x] (2026-12-29) Decide what happens to the two existing workflows: deleted on `feature/agentic`, to be replaced by intake and gate guard. They are disabled in the fork's Actions settings, and the files leave `main` when that branch is merged
+
+> Required checks are matched by exact job name. Renaming a job or changing the matrix in `build.yml` blocks every PR until the ruleset is updated.
+
+**Spikes, all small, before anything depends on the answer**
+
+| Spike | Question |
+|---|---|
+| S1 | Does gh-aw keep working in a fork? Its docs say workflows skip forks. Ours ran on compiler v1.2.2, and recompiling with v1.4.8 added no such guard, but this could change. |
+| S2 | Can the CodeScene check be a required status check, and does the free plan include its MCP server for agents? |
+| S3 | Does a Copilot approval satisfy the required reviewer rule or code owners? Undocumented. It must not. |
+| S4 | Does another maintainer's approval count when the maintainer's token requested the PR? Does the "unattributed Copilot PR" rule add one more? Repeat with the machine account later. |
+| S5 | Can a workflow choose the custom agent and model when assigning? |
+| S6 | Does gh-aw support reading its token from a protected environment? This decides how long the risk in 9.2 stays open. |
+| S7 | Can Copilot approve a PR written by Copilot cloud agent? Undocumented. If not, level 3 for docs does not work as planned. |
+| S8 | Should Azure SRE Agent do step 2 in 6.6 instead of our own workflow? It reads Application Insights and can open GitHub issues. Check cost, and whether personal data can be kept out of what it writes. Needed before Phase 5, not Phase 0. |
+
+**Exit:** nothing reaches `main` without a PR, checks and a person's approval. Spike results are in the decision log.
+
+### Phase 1: Context and verification
+
+- [ ] `AGENTS.md`, `CLAUDE.md` import, and the four context documents, drafted by an agent and reviewed by maintainers
+- [ ] First decision records, starting with the accepted decisions in section 10
+- [ ] Correct the .NET version in `README.md`
+- [ ] `build/verify.ps1` with levels 1 and 2; package validation for all seven packages
+- [ ] Playwright project covering login, sign and payment, including cancel and error
+- [ ] Fix `copilot-setup-steps.yml` and the dev container
+- [ ] Add TypeScript to CodeQL; set up CodeScene
+- [ ] Turn on Copilot approvals, limited to `docs/articles/**`, once S3 and S7 are answered; start the sampling log
+
+**Exit:** a cloud agent session can run `verify.ps1` successfully from a clean start. Package validation fails on PR #14.
+
+### Phase 2: Intake and Gates 1 and 2
+
+- [ ] Issue forms for bug, feature and task
+- [ ] `requirements-interview` skill, the `intake` workflow and the `intake` custom agent
+- [ ] Gate guard workflow
+- [ ] Policy file with risk floors
+- [ ] Design workflow and decision record template
+- [ ] Public project board
+
+**Exit:** issue #11 is taken through intake and reaches at least the coverage of upstream #576. An unauthorized approval and an edit after approval are both reverted in a test.
+
+### Phase 3: Build and Gate 3
+
+- [ ] Implementer agent profile and PR template with evidence table
+- [ ] Assignment to Copilot when Gate 2 passes. First create the token as described in 9.2, or use the machine account, and answer S6
+- [ ] Acceptance reviewer workflow
+- [ ] Policy check, first in report-only mode, then required
+
+**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria.
+
+### Phase 4: Release and Gate 4
+
+- [ ] Fix the preview package workflow
+- [ ] Release workflow with protected environment, trusted publishing and immutable releases
+- [ ] Release notes agent
+
+**Exit:** a preview package is published from a merge, and a release has been rehearsed up to the approval step. Moving to upstream is its maintainers' decision. Before we propose it, the machine account must be in use (D-12), level 3 for docs must be reviewed (D-18), the solo period must be over (D-25), and a move checklist must exist: rulesets, labels, environments, secrets, machine account access and CodeScene are settings that do not follow along when code is merged (D-02).
+
+### Phase 5: Learn and earn autonomy
+
+- [ ] Context gardener, BankID watch, nightly failure analysis
+- [ ] Demo site, step 1: checks from outside. Needs no access, so it can be moved to an earlier phase
+- [ ] Demo site, step 2: fixed telemetry queries and analysis, after Q8 and S8
+- [ ] Demo site, step 3: upgrade and follow-up after each release, after the move to upstream
+- [ ] Weekly metrics report
+- [ ] Automatic freeze when quality drops
+- [ ] First review of autonomy levels, based on recorded verdicts
+
+**Exit:** four weekly reports with real data, one documented decision on whether to raise a level, and one issue that started from a demo site signal (a planned test counts) and reached Gate 1 without personal data in it.
+
+### The showcase story
+
+Facial recognition step-up is the pilot because we have a "before". The same feature was first built from a vague issue: narrow scope, rules not enforced, hidden breaking change. Rebuilding it through the gates shows what the process adds, with public evidence on both sides.
+
+---
+
+## 12. Open questions
+
+| ID | Question | Our recommendation | Blocks |
+|---|---|---|---|
+| Q1 | Is the final showcase the fork or upstream? | **Answered 2026-12-29:** upstream, if its maintainers agree, after a pilot in the fork (D-02) | - |
+| Q2 | Who arranges the machine account with a Copilot seat, and when? | Order it early; needed before the move to upstream (D-12) | Phase 4 |
+| Q3 | How large is the maintainer team, and who approves agent PRs? | **Answered 2026-12-29:** three people, one of them second approver (D-24). Confirm with them before the solo period ends | - |
+| Q4 | How are packages published to nuget.org today, and who owns that setup? | Replace with the workflow in 6.5 | Phase 4 |
+| Q5 | What is the monthly budget for AI credits? | Set it after Phase 2, based on measured cost | Phase 3 |
+| Q6 | Are the thresholds in 8.3 right? | Start with these; review after the first data | Phase 5 |
+| Q7 | Should public contributors use the same process? | Yes for gates 1, 3 and 4; they may write code themselves | Phase 2 |
+| Q8 | Do the demo site's owners agree to this use, to read access to telemetry, and to upgrades after each release? | Ask early; step 1 needs no access | Phase 5, steps 2 and 3 |
+| Q9 | Which BankID environment does the demo site use, and what does its telemetry contain? | Confirm with the owners; use totals only whatever the answer | Phase 5, step 2 |
+| Q10 | Which identity opens the PRs that workflow agents create: decision records (6.2), release notes (6.5) and rule proposals (section 4)? The built-in workflow token may not open PRs. | The machine account (D-12) or a small GitHub App. Do not turn the setting back on, since it would also let workflows approve PRs | Phase 2 |
+
+---
+
+## 13. Sources
+
+Read on 2026-12-29. GitHub's agent features change quickly, so check them again before implementing.
+
+**GitHub agents**
+- [Agentic Workflows generally available](https://github.blog/changelog/2026-10-28-github-agentic-workflows-generally-available/)
+- gh-aw reference: [safe outputs](https://github.github.com/gh-aw/reference/safe-outputs/), [authentication](https://github.github.com/gh-aw/reference/auth/), [integrity filtering](https://github.github.com/gh-aw/reference/integrity/), [cost management](https://github.github.com/gh-aw/reference/cost-management/), [assigning Copilot](https://github.github.com/gh-aw/reference/copilot-cloud-agent/), [fork support](https://github.github.com/gh-aw/reference/fork-support/), [triggering CI](https://github.github.com/gh-aw/reference/triggering-ci/), [threat detection](https://github.github.com/gh-aw/reference/threat-detection/)
+- [Copilot cloud agent: risks and mitigations](https://docs.github.com/en/copilot/concepts/agents/cloud-agent/risks-and-mitigations), [agent settings](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/configuring-agent-settings), [supported instruction files](https://docs.github.com/en/copilot/reference/custom-instructions-support), [custom agents](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
+- [Copilot approvals generally available](https://github.blog/changelog/2026-10-28-copilot-code-review-merge-with-confidence-with-max-and-approvals/), [configuring code review and approvals](https://docs.github.com/en/copilot/how-tos/copilot-on-github/set-up-copilot/configure-code-review)
+
+**GitHub platform**
+- [Ruleset rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets), [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+- [Issue fields](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-fields-in-your-organization), [issue forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms), [workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+- [Code Quality](https://docs.github.com/code-security/concepts/about-code-quality) and [its billing](https://docs.github.com/en/billing/concepts/product-billing/github-code-quality)
+
+**Demo site and Azure**
+- [Demo site](https://demo.activelogin.net) and its [device detection page](https://demo.activelogin.net/Debugger/Info)
+- Upstream reports reproduced there: [#508](https://github.com/ActiveLogin/ActiveLogin.Authentication/issues/508), [#533](https://github.com/ActiveLogin/ActiveLogin.Authentication/issues/533), [#543](https://github.com/ActiveLogin/ActiveLogin.Authentication/issues/543)
+- [Azure SRE Agent](https://azure.microsoft.com/en-us/products/sre-agent) and its [FAQ](https://learn.microsoft.com/en-us/azure/sre-agent/faq) (search summary only, not read in full), [Azure sign-in from GitHub Actions without a stored key](https://learn.microsoft.com/en-us/azure/app-service/deploy-github-actions)
+
+**Other**
+- NuGet: [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), [shorter API key lifetime](https://devblogs.microsoft.com/dotnet/strengthening-nuget-supply-chain-security-reducing-api-key-lifetime/)
+- CodeScene: [free for open source](https://codescene.com/community-edition), [language support](https://codescene.io/docs/usage/language-support.html), [MCP server](https://github.com/codescene-oss/codescene-mcp-server)
+- Anthropic: [The path to an AI-native SDLC](https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start)
