@@ -284,7 +284,7 @@ If the agent cannot meet a criterion, it says so in the table and stops. It must
 | 2 | Public API compatibility | Deterministic | Yes |
 | 3 | End-to-end login against simulated BankID | Deterministic | Yes |
 | 4 | CodeQL, secret scanning, dependency review | Deterministic | Yes |
-| 5 | CodeScene Code Health | Deterministic | Yes, when confirmed *(verify)* |
+| 5 | CodeScene Code Health | Deterministic | Yes, once tested in the fork (S2) |
 | 6 | Copilot code review | Agent | Comments must be resolved |
 | 7 | Acceptance review, criterion by criterion | Agent | Through check 8 |
 | 8 | **Policy check** | Deterministic | Yes |
@@ -422,7 +422,7 @@ The cloud agent also needs a working environment: `copilot-setup-steps.yml` must
 | 3 | Agent approves, human samples | Copilot approval counts, limited to allowed file patterns. A sample is reviewed afterwards. |
 | 4 | Agent approves, human informed | As level 3, with a weekly summary instead of samples. |
 
-GitHub supports level 3 directly. Since October 2026, Copilot's approval can count as a required approval, and it can be limited to file patterns. **Every** changed file has to match a pattern. It is off by default.
+GitHub supports level 3 directly. Since October 2026, Copilot's approval can count as a required approval, and it can be limited to file patterns. **Every** changed file has to match a pattern. It is off by default, can be blocked by the organization or enterprise, and is withdrawn when new commits are pushed.
 
 **Starting point.** All change types start at level 1, with one exception: changes that touch **only `docs/articles/**`** start at level 3 at the pull request gate. The need is still approved by a person at Gate 1.
 
@@ -601,7 +601,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 ### Phase 0: Safe foundation
 
 - [x] (2026-12-29) Settle the questions in section 12 that block this phase (Q3)
-- [ ] Decide whether to enable `CodeQL` in the fork. It is off because the repo is a fork, and Gate 3 counts on it (6.4)
+- [x] (2026-12-29) Enable the `CodeQL` workflow in the fork. It was off because the repo is a fork. Make it a required check once it has run reliably on a few PRs
 - [x] (2026-12-29, `main: always`) Ruleset *Always* for `main`: PR required, conversations resolved, all `Build` checks, no force push or deletion, no bypass. `Test` is not required: it is disabled in the fork, and `Build` runs the same tests
 - [x] (2026-12-29, `main: approval`) Ruleset *Approval* for `main`: 1 approval, last push approved by someone else, bypass for repository admins on PRs only (D-25)
 - [ ] Required reviewer rule: maintainer team for high-risk paths, when the solo period ends
@@ -620,16 +620,16 @@ Each phase ends with something that can be shown. A phase starts when the previo
 
 | Spike | Question |
 |---|---|
-| S1 | Does gh-aw keep working in a fork? Its docs say workflows skip forks. Ours ran on compiler v1.2.2, and recompiling with v1.4.8 added no such guard, but this could change. |
-| S2 | Can the CodeScene check be a required status check, and does the free plan include its MCP server for agents? |
-| S3 | Does a Copilot approval satisfy the required reviewer rule or code owners? Undocumented. It must not. |
-| S4 | Does another maintainer's approval count when the maintainer's token requested the PR? Does the "unattributed Copilot PR" rule add one more? Repeat with the machine account later. |
-| S5 | Can a workflow choose the custom agent and model when assigning? |
+| S1 | Does gh-aw keep working in a fork? **Answered 2026-12-29 by the project owner:** yes, no test needed. The first workflows also ran in this fork on 2026-12-16. The documentation says workflows skip themselves in forks, so after each gh-aw upgrade, check that a run was not skipped (D-04). |
+| S2 | Can the CodeScene check be a required status check, and does the free plan include its MCP server for agents? **Partly answered (2026-12-29), not tested here:** CodeScene reports as an ordinary GitHub check from its own app (`CodeScene Code Health Review (main)`, seen on a public repo), which is the kind a ruleset can require. The free plan for open source lists PR reviews. It does not list the MCP server, so ask CodeScene. The app can read code and write checks and PR comments, but not push code. **Still to confirm when it is set up:** that the free plan accepts this fork, and that the check blocks a merge. |
+| S3 | Does a Copilot approval satisfy the required reviewer rule or code owners? It must not. **Answered from the documentation (2026-12-29), not tested:** the reviewer rule counts approvals from members of the named team, and code ownership counts approvals from the owner. Copilot is neither. Confirm in practice when the team exists. |
+| S4 | Who can approve an agent PR that a maintainer requested? **Answered from the documentation (2026-12-29), not tested:** not the person who asked for it, but any other person with write access. The extra approval applies only when Copilot opens the PR under its own identity, not on behalf of a person. PR #14 was opened on behalf of the maintainer. Confirm with a second person, and with the machine account. |
+| S5 | Can a workflow choose the custom agent and model when assigning? **Answered (2026-12-29) from the gh-aw 1.4.8 source and a compiled test workflow, no live assignment made:** yes. Both are set in the workflow's configuration, and can depend on the issue's labels. The AI in the assignment workflow cannot choose them itself. The complexity label is part of what a person approves at Gate 1. gh-aw can only assign Copilot this way, not other coding agents. **Still to confirm in Phase 3:** that Copilot uses the chosen model. |
 | S6 | Does gh-aw support reading its token from a protected environment? This decides how long the risk in 9.2 stays open. |
-| S7 | Can Copilot approve a PR written by Copilot cloud agent? Undocumented. If not, level 3 for docs does not work as planned. |
+| S7 | Can Copilot approve a PR written by Copilot cloud agent? **Answered by a test (2026-12-29, PR #16, closed without merging): yes, and it counts.** The coding agent fixed a spelling mistake in `docs/articles/monitor.md`. A person marked the PR as ready, Copilot code review approved it about a minute later, and with the checks passed GitHub allowed the merge without a bypass, even with "someone else approves the last push" turned on. The PR was opened on behalf of a maintainer; one under Copilot's own identity may behave differently. **Still to confirm:** that an approval does not count when a file outside `docs/articles/**` is changed. |
 | S8 | Should Azure SRE Agent do step 2 in 6.6 instead of our own workflow? It reads Application Insights and can open GitHub issues. Check cost, and whether personal data can be kept out of what it writes. Needed before Phase 5, not Phase 0. |
 
-**Exit:** nothing reaches `main` without a PR, checks and a person's approval. Spike results are in the decision log.
+**Exit:** nothing reaches `main` without a PR, checks and a person's approval (shown with PR #15 on 2026-12-29: all required checks passed, and the approval was a recorded bypass under D-25). Spike results are in the decision log.
 
 ### Phase 1: Context and verification
 
@@ -639,8 +639,8 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] `build/verify.ps1` with levels 1 and 2; package validation for all seven packages
 - [ ] Playwright project covering login, sign and payment, including cancel and error
 - [ ] Fix `copilot-setup-steps.yml` and the dev container
-- [ ] Add TypeScript to CodeQL; set up CodeScene
-- [ ] Turn on Copilot approvals, limited to `docs/articles/**`, once S3 and S7 are answered; start the sampling log
+- [ ] Add TypeScript to CodeQL, and make CodeQL a required check. Consider GitHub's built-in default setup instead of the workflow file: it needs no file and also covers TypeScript and the workflows themselves. Set up CodeScene
+- [ ] Copilot approvals, limited to `docs/articles/**`: turned on 2026-12-29 for S7. Confirm that the file limit works, then start the sampling log
 
 **Exit:** a cloud agent session can run `verify.ps1` successfully from a clean start. Package validation fails on PR #14.
 
@@ -658,7 +658,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 ### Phase 3: Build and Gate 3
 
 - [ ] Implementer agent profile and PR template with evidence table
-- [ ] Assignment to Copilot when Gate 2 passes. First create the token as described in 9.2, or use the machine account, and answer S6
+- [ ] Assignment to Copilot when Gate 2 passes, with the model chosen from the complexity label (S5). First create the token as described in 9.2, or use the machine account, and answer S6
 - [ ] Acceptance reviewer workflow
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
