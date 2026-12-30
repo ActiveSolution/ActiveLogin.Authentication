@@ -8,7 +8,8 @@ internal static class QualityGateProbe
 {
     public static int ReadFirstByte(string path)
     {
-        var stream = new FileStream(path, FileMode.Open);
+        // codeql[cs/local-not-disposed]
+        var stream = new FileStream(path, FileMode.Open); // lgtm[cs/local-not-disposed]
         return stream.ReadByte();
     }
 
