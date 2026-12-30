@@ -289,16 +289,17 @@ If the agent cannot meet a criterion, it says so in the table and stops. It must
 | 2 | Public API compatibility | Deterministic | Yes |
 | 3 | End-to-end login, sign and payment against simulated BankID | Deterministic | Yes |
 | 4 | CodeQL, secret scanning, dependency review | Deterministic | Yes |
-| 5 | GitHub Code Quality: no new findings at warning level or above | Deterministic | Yes, once tested in the fork (S9) |
+| 5 | GitHub Code Quality: no new findings at warning level or above | Deterministic | Yes |
 | 6 | Copilot code review | Agent | Comments must be resolved |
 | 7 | Acceptance review, criterion by criterion | Agent | Through check 8 |
 | 8 | **Policy check** | Deterministic | Yes |
 
-**Code Quality.** Check 5 fits the rule that only deterministic checks may stop or allow a merge: on PRs GitHub uses fixed CodeQL rules only, and the AI findings stay turned off. Three limits to know about:
+**Code Quality.** Check 5 fits the rule that only deterministic checks may stop or allow a merge: on PRs GitHub uses fixed CodeQL rules only, and the AI findings stay turned off. GitHub adds an AI-written suggestion for a fix to each finding, but it does not affect the result. Limits to know about:
 
 - It reports new problems, not a score. Code that slowly gets more complex without breaking a rule passes. Copilot code review and the person at Gate 3 have to notice that.
-- The rule has no effect while Code Quality is turned off for the repo, so turning it off opens the gate. Only repository admins should be able to.
-- A finding can be dismissed with a reason. An agent must not be able to dismiss findings on its own PR (S9).
+- The rule has no effect while Code Quality is turned off for the repo, so turning it off opens the gate. This can be done through the API by an admin, so the token that agents get in Phase 3 must not have admin rights.
+- A finding can be dismissed with a reason, by a button on the PR. GitHub documents no API for it, and not who may use the button. Agents must not dismiss findings.
+- Only PRs to `main` are scanned, when they are opened and on each push. A PR first opened against another branch stays blocked after its base is changed to `main`, until the next push.
 
 **Acceptance reviewer.** A gh-aw workflow that did not write the code and preferably uses another model. It reads the approved criteria and the diff, and gives a verdict per criterion with evidence. PR #14 would have been stopped here.
 
@@ -334,7 +335,7 @@ Issue events do not belong to a PR, so the check must report its result to the P
 
 This is the main custom piece. It is needed because rulesets can vary rules by file path but not by label or autonomy level.
 
-**Failure loop.** Failed checks go back to the agent, at most three times. Then a person takes over and the issue gets `needs-human`.
+**Failure loop.** Failed checks and Code Quality findings that block the merge go back to the agent, at most three times. The findings are comments on the PR, and the scan itself passes even when it finds something, so the loop must read the comments too. Then a person takes over and the issue gets `needs-human`.
 
 ### 6.5 Release and Gate 4
 
@@ -416,7 +417,7 @@ Package validation is set in `src/Directory.Build.props`, so it also runs every 
 | 1 | It compiles and unit tests pass | `dotnet build`, `dotnet test` | In `verify.ps1` |
 | 2 | No unintended API break | .NET package validation against the last release | In `verify.ps1` and `Build`. All seven packages pass against 13.0.0; PR #14 fails, although all its unit tests pass |
 | 3 | Login, sign and payment work in a browser | Playwright with simulated BankID | In `verify.ps1` and `Build`. 19 tests: success on same and other device, cancel, failed order and error at start for each flow, plus QR code, retry and Swedish text |
-| 4 | The change adds no new quality problems | GitHub Code Quality | Turned on, not required yet. Runs on the PR only, so it is not part of `verify.ps1`. The agent gets the findings through the failure loop in 6.4 |
+| 4 | The change adds no new quality problems | GitHub Code Quality | Required for `main`. GitHub runs it on PRs and on `main`, so it is not part of `verify.ps1`. The agent gets the findings through the failure loop in 6.4 |
 | 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | To be built |
 
 **What agents cannot verify:** switching to the BankID app on real phones, and behaviour of the live BankID service. Changes in those areas get the label `needs-device-check` and a checklist for a person. Once a release runs on the demo site (section 6.6), that is a good place for a person to repeat the check on real phones.
@@ -542,7 +543,7 @@ Assigning work to Copilot from a workflow needs a personal access token; GitHub 
 **Solo period (D-25).** At first the project owner works alone, so nobody else is there to approve. GitHub never lets a person approve their own PR, and agent PRs count as the owner's while they use the owner's token. Until a second maintainer is active:
 
 - the rules for `main` are split into two rulesets:
-  - *Always:* PR required, `Build` checks pass, no new serious CodeQL alerts (D-28), conversations resolved, no force push or deletion. No exceptions, not even for admins.
+  - *Always:* PR required, `Build` checks pass, no new serious CodeQL alerts (D-28), no new Code Quality findings at warning level or above (D-29), conversations resolved, no force push or deletion. No exceptions, not even for admins.
   - *Approval:* one approval, latest push approved by someone else. Repository admins may bypass this one, and only when merging a PR.
 - the owner reads the change and then merges with the bypass. That merge **is** the human approval at Gate 3, and GitHub records it as a bypass,
 - for high-risk changes the owner also writes a short comment on what was checked, since the second approval is missing,
@@ -609,7 +610,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-26 | macOS is left out of the `Build` workflow and the required checks for now | Decided (2026-12-29), temporary | The macOS package job took about 6.5 minutes, and the slowest of the others under 3. Every PR waited for it | *Run macOS but do not require it:* still possible later, but keeps a slow job on every PR | An error shows up on macOS only, and at the latest before the move to upstream |
 | D-27 | `docs/decisions/` holds decisions about the library only. Process decisions stay in this log, and those still in force move to a lasting `docs/process.md` when all phases are done. This plan is then kept as history. High-risk changes outside `src/` have their design approved in a comment on the issue (6.2) | Decided (2026-12-30) | Those who change the library should not have to read about the process. Upstream can take the library decisions without taking the process | *Records for process decisions too:* five of the first seven were about the process and hid the two about the library. *Write the process document now:* it would be rewritten several times | - |
 | D-28 | CodeQL is required through the ruleset rule for code scanning results. It blocks a PR that adds an alert of high or critical security severity, or another alert at error level. The workflow file stays | Decided (2026-12-30) | The CodeQL job passes as soon as the scan has finished, also when it finds something, so requiring the job would stop nothing. The rule does not depend on job names either. The workflow file keeps the setup under review, and it moves to upstream with the code | *Require the jobs by name:* blocks on a failed scan only. *GitHub's default setup:* no file to maintain and also scans the workflows, but the setup is then a repository setting that no PR shows | False alarms block PRs often |
-| D-29 | GitHub Code Quality is the code health check at Gate 3. CodeScene moves to Phase 5. Replaces D-17 | Decided (2026-12-30) by the project owner | Built in, which fits the aim to use standard GitHub features. Blocks through a ruleset rule and needs no outside app with access to the code | *CodeScene now:* gives a score that shows gradual decline, and has a tool agents can use before the PR, but is one more service to connect. *Both at once:* two opinions on the same code | S9 shows that it cannot work as a gate, it starts to cost money for public repos, or code gets harder to maintain without findings |
+| D-29 | GitHub Code Quality is the code health check at Gate 3. CodeScene moves to Phase 5. Replaces D-17 | Decided (2026-12-30) by the project owner. Required for `main` since the same day | Built in, which fits the aim to use standard GitHub features. Blocks through a ruleset rule and needs no outside app with access to the code | *CodeScene now:* gives a score that shows gradual decline, and has a tool agents can use before the PR, but is one more service to connect. *Both at once:* two opinions on the same code | S9 shows that it cannot work as a gate, it starts to cost money for public repos, or code gets harder to maintain without findings |
 
 ---
 
@@ -647,7 +648,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 | S6 | Does gh-aw support reading its token from a protected environment? This decides how long the risk in 9.2 stays open. |
 | S7 | Can Copilot approve a PR written by Copilot cloud agent? **Answered by a test (2026-12-29, PR #16, closed without merging): yes, and it counts.** The coding agent fixed a spelling mistake in `docs/articles/monitor.md`. A person marked the PR as ready, Copilot code review approved it about a minute later, and with the checks passed GitHub allowed the merge without a bypass, even with "someone else approves the last push" turned on. The PR was opened on behalf of a maintainer; one under Copilot's own identity may behave differently. **The file limit works too (PR #17):** Copilot approved a change to this plan, which is outside `docs/articles/**`, and GitHub still required an approval. Not tested: a PR with files both inside and outside the folder. |
 | S8 | Should Azure SRE Agent do step 2 in 6.6 instead of our own workflow? It reads Application Insights and can open GitHub issues. Check cost, and whether personal data can be kept out of what it writes. Needed before Phase 5, not Phase 0. |
-| S9 | Does Code Quality work as a gate here? **Answered from the documentation (2026-12-30), not tested:** a ruleset can require its results. The merge then waits for the analysis, and findings at or above a chosen severity must be fixed or dismissed. C# and TypeScript are supported, and public repos owned by an organization can use it. **Seen here (2026-12-30):** it works in a fork, and it runs next to our own CodeQL workflow. **Still to test:** that a new finding blocks a PR; that old findings do not; who can dismiss a finding, and that an agent cannot do it on its own PR. |
+| S9 | Does Code Quality work as a gate here? **Answered by test (2026-12-30, PRs #25 to #27, closed):** yes. A PR with a new warning was blocked. A PR without it was not, although it had a new note and changed a file with old warnings. Until the scan is done, the PR is blocked. Resolving the comment or silencing the finding in the code did not open the gate, and GitHub refused to delete the comment. It works in a fork and next to our own CodeQL workflow. **Not tested:** who can use the dismiss button, and PRs from other forks. |
 
 **Exit:** nothing reaches `main` without a PR, checks and a person's approval (shown with PR #15 on 2026-12-29: all required checks passed, and the approval was a recorded bypass under D-25). Spike results are in the decision log.
 
@@ -670,7 +671,8 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] When Phase 2 starts: decide whether the cloud agent needs the gh-aw tool, which the old setup file installed
 - [x] (2026-12-30) CodeQL also scans the TypeScript client, on version 4 of the action since version 3 is deprecated. `main: always` requires its results (D-28)
 - [x] (2026-12-30) GitHub Code Quality turned on for C# and TypeScript, with AI findings off. The first scan of `main` found 34 existing problems
-- [ ] Let Code Quality report on a few PRs. Then run the tests in S9 and require its results at warning level in `main: always` (D-29)
+- [x] (2026-12-30) Code Quality tested as a gate (S9) and required at warning level in `main: always` (D-29)
+- [ ] Check with a second person, without admin rights, who can dismiss a finding
 - [x] (2026-12-29) Copilot approvals turned on, limited to `docs/articles/**`. The limit was confirmed with PR #17 (S7)
 - [ ] Start the sampling log for changes that Copilot approved
 
@@ -740,7 +742,7 @@ Facial recognition step-up is the pilot because we have a "before". The same fea
 | Q9 | Which BankID environment does the demo site use, and what does its telemetry contain? | Confirm with the owners; use totals only whatever the answer | Phase 5, step 2 |
 | Q10 | Which identity opens the PRs that workflow agents create: decision records (6.2), release notes (6.5) and rule proposals (section 4)? The built-in workflow token may not open PRs. | The machine account (D-12) or a small GitHub App. Do not turn the setting back on, since it would also let workflows approve PRs | Phase 2 |
 | Q11 | Which rules apply to PRs without an issue: dependency updates, release notes and rule proposals? As written, the policy check would block them. | Give each its own row in the table in 6.4. They need no gates 1 and 2, but always a person's approval | Phase 3 |
-| Q12 | What does Code Quality cost for this repo? | **Answered 2026-12-30:** nothing per person. GitHub states USD 0 per committer for public repos. AI findings are billed by use, so they stay off | - |
+| Q12 | What does Code Quality cost for this repo? | **Answered 2026-12-30:** nothing per person. GitHub states USD 0 per committer for public repos. AI findings are billed by use, so they stay off. The suggested fixes on PRs are billed by use as well, about one US cent each in our test, and we found no setting that turns off only those | - |
 
 ---
 
