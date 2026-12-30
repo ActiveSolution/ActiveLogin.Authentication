@@ -21,4 +21,8 @@ Small and temporary choices do not need a record. Decisions about how we work, s
 2. Open a pull request with the record and its row in the table above, and nothing else.
 3. A maintainer decides by merging it. Agents may write records but never approve them.
 
+For a high-risk issue, the `Design` workflow writes the record and puts it on a branch. It starts when a maintainer approves the requirement, or writes `/design` on the issue. A person then opens the pull request.
+
+The status is `Accepted` from the start, since a record only counts when it is on `main`.
+
 Do not rewrite an accepted record when the decision changes. Write a new one, and set the old one's status to `Replaced by NNNN`. Correcting mistakes and updating the status is fine.

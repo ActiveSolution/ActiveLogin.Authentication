@@ -267,11 +267,13 @@ The gate guard is built earlier if a second person starts to approve, or if the 
 
 ### 6.2 Design and Gate 2
 
-A design agent starts when Gate 1 passes. It reads the context and proposes an approach: affected packages, public API changes shown as signatures, alternatives, test plan with each criterion mapped to a test, and documentation impact. It checks the proposal against the guardrails and existing decision records.
+A design agent starts when a maintainer sets `gate/ready-approved`, or writes `/design` on the issue to get a new version (D-33). It reads the context and proposes one approach: affected packages, public API changes shown as signatures, alternatives, steps to build it in, a test plan with each criterion mapped to a test, and documentation impact. It checks the proposal against the guardrails and existing decision records. If the requirement cannot be met as it is written, it hands over to a person instead.
 
-Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`, which applies to that version of the design comment only (6.1). High risk depends on what the change touches:
+The agent only writes the text. Our own job saves it, and first checks that the requirement is still approved and unchanged, that every heading is there, and that every criterion has a test. It can set `gate/design-proposed`, but never `gate/design-approved`.
 
-- **Something in `src/`, which is what users of the packages receive:** approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. When it is merged, the gate guard sets `gate/design-approved` on the issue.
+Low risk skips this, since the approach note was approved at Gate 1. Medium risk is approved with `gate/design-approved`, which applies to that version of the design comment only (6.1). High risk depends on what the change touches:
+
+- **Something in `src/`, which is what users of the packages receive:** approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. The agent puts the record on the branch `decision/issue-N` and links to it from the issue, and a person opens the PR, because workflows may not open PRs in this repo. When it is merged, the gate guard sets `gate/design-approved` on the issue. Until the gate guard exists, the maintainer sets it.
 - **Nothing in `src/`,** such as workflows, policy, agent instructions and build scripts: approved with a design comment, as for medium risk. A lasting decision is also added to the decision log (section 10, later `docs/process.md`) in the PR that makes the change. Gate 3 keeps all its rules for high risk.
 
 The line is drawn by path so that a script can check it (6.4). A change that touches both needs the decision record.
@@ -566,7 +568,7 @@ This is weaker than the target: nobody but agents gives a second opinion. It end
 
 ### 9.3 Cost
 
-- gh-aw's default cap is 1,000 AI credits (about USD 10) per run and 5,000 per workflow and day. The triage run used 17, and the first four intake runs used 4 to 7 each. Start at **100 per run and 500 per day**, and adjust with `gh aw logs`. Intake has 200 per run, because it uses a stronger model (D-32).
+- gh-aw's default cap is 1,000 AI credits (about USD 10) per run and 5,000 per workflow and day. The triage run used 17, and the first four intake runs used 4 to 7 each. Start at **100 per run and 500 per day**, and adjust with `gh aw logs`. Intake and design have 200 per run, because they use a stronger model (D-32, D-33).
 - Set a Copilot budget for the machine account.
 - Show the cost of each change in the metrics.
 
@@ -621,6 +623,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-30 | A maintainer starts intake with `/intake`. Our own job saves the requirement instead of gh-aw's built-in issue update | Decided (2026-12-30) by the project owner, by merging PR #32 | Intake reads text from anyone, so it must not be able to open a gate. The built-in update has no limit on which labels the agent can add, so it could set `gate/ready-approved`. Labels set by a workflow do not start other workflows, so the gate guard would not notice | *Start on every new issue:* no waiting, but anyone can spend credits. *Built-in update:* no code of our own, but a hole in Gate 1. *Requirement as a comment:* no such risk, but goes against D-08 | gh-aw can limit labels in issue updates, or waiting for a maintainer slows intake down |
 | D-31 | Intake assumes what it reasonably can instead of asking, and keeps requirements short | Decided (2026-12-30) by the project owner, after a review of the first runs on issue #30 | A maintainer reads every requirement at Gate 1 anyway, so rejecting an assumption costs a minute, while a question stops the work. A short text is read, a long one is skimmed | *Ask about every open point:* fewer surprises at Gate 1, but five questions and three runs for one issue. *Assume without listing it:* faster, but hides choices from the maintainer | Assumptions are often rejected at Gate 1, or wrong ones are found later |
 | D-32 | Intake uses Claude Sonnet with high reasoning effort, and a limit of 200 AI credits per run | Decided (2026-12-30) by the project owner, after ten local trials on the request in issue #30. High effort was added the same day, after the run on issue #34 | Everything after Gate 1 builds on the requirement, so a weak one costs more than the run. Seven of eight trials with Claude Haiku had serious faults, and neither of the two with Sonnet. The workflow names `sonnet` without a version, so it follows the newest one in our Copilot plan. Without a set effort, the agent looked up too little and wrote a wrong claim. The safety check keeps its small model | *Let GitHub choose:* about a tenth of the cost, but it picks the cheapest model. *GitHub's balanced or robust level:* may choose a good model, but not the same one each time, and we have not tried it | Measured cost is much higher than estimated, or a cheaper model passes the same trials |
+| D-33 | The design workflow starts when a maintainer approves the requirement, or with `/design`. For high risk in `src/`, the workflow puts the decision record on a branch, and a person opens the PR. It uses the same model and limits as intake (D-32) | Proposed (2026-12-30) | Gate 1 is already a person's decision, so nobody needs to ask for the next step. Low risk is skipped and only maintainers can start it, which limits the cost. Workflows may not open PRs in this repo, which also stops them from approving any, and a PR opened by a person starts the build | *Only `/design`:* one more thing to remember for every issue. *gh-aw's built-in pull request:* it is blocked here, and would create an extra public issue each time. *Let workflows open PRs:* the same setting also lets them approve PRs. *The whole record as a comment:* a person would have to copy it | Runs that nobody needed, or designs that are often sent back |
 
 ---
 
@@ -699,8 +702,20 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Correct two criteria on issue #36, decide on Gate 1, and close issue #30 as a duplicate
 - [ ] Try intake on a new and less complete request, to see that it asks when it should
 - [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
-- [ ] Design workflow and decision record template
+- [x] (2026-12-30) Design workflow, `solution-design` skill and decision record template (D-33). Tried locally, not yet on GitHub
+- [ ] First real run of the design workflow, when an issue has passed Gate 1
 - [ ] Public project board
+
+**Trials of the design workflow (2026-12-30).** Two local trials with Claude Sonnet: the requirement in issue #36, which is not approved yet, and a small invented one about missing hint codes. The rules of the save job were tested with 46 cases. The workflow has not run on GitHub, so the cost is not measured.
+
+| | Issue #36, high risk | Invented, medium risk |
+|---|---|---|
+| Length | about 1,150 words | about 770 words |
+| Criteria with a test | 9 of 9 | 3 of 3 |
+| Breaks in the public API | None proposed | None proposed |
+| Found something the requirement did not say | The library always sends `mrtd: false`, which may not be combined with the new setting | BankID recommends no message for some codes, and payment shares the same messages |
+
+We checked the claims that matter most against the code, and they were right. Two instructions were not. We had told the agents that BankID's API file contains the messages for users, but it only has their numbers, so someone must fetch the texts. And in the design for issue #36, a change to `docs/context/` was part of the work, although the guardrails want it in a PR of its own. The skill now says so.
 
 **First runs of intake (2026-12-30).** Four runs on issue #30: two rounds of questions, a requirement with 14 criteria, and an update after a maintainer's corrections. Each took 7 to 11 minutes, and together they cost about 20 AI credits. GitHub chose the model, Claude Haiku 5.5. Signing in through the organization's Copilot plan worked, and the original request was never changed.
 

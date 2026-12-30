@@ -18,6 +18,9 @@ permissions:
   issues: read
   copilot-requests: write
 
+imports:
+  - shared/bankid-api.md
+
 engine: copilot
 # GitHub would choose the cheapest model, which was not reliable enough for this (D-32).
 # Without high effort, the agent looked up too little before it wrote.
@@ -28,23 +31,9 @@ max-daily-ai-credits: 500
 
 network: defaults
 
-# The agent reads text from anyone, so it has no web access. This step fetches one fixed file for it.
-# If that fails, intake still works, but the agent cannot check facts about BankID.
-# Update the address when BankID publishes a new version: https://developers.bankid.com/api-references/auth--sign/overview
-pre-agent-steps:
-  - name: Fetch BankID's API file
-    env:
-      BANKID_API_FILE: https://developers.bankid.com/assets/openapi/openapi-auth-sign-6.1.11.yaml
-    run: |
-      file="$RUNNER_TEMP/bankid-openapi.yaml"
-      if curl --fail --silent --show-error --proto '=https' --max-time 30 --max-filesize 1000000 --output "$file" "$BANKID_API_FILE" \
-        && grep -q '^openapi:' "$file" && grep -q 'hintCode' "$file"; then
-        mv "$file" "$GITHUB_WORKSPACE/bankid-openapi.yaml"
-      else
-        echo "::warning title=BankID's API file was not fetched::Check the address in .github/workflows/intake.md. BankID may have published a new version."
-      fi
-
 tools:
+  # The agent reads files but never changes them. Editing is on by default.
+  edit: false
   bash: ["cat", "grep", "head", "ls", "tail", "wc"]
   github:
     toolsets: [issues, search]
@@ -209,6 +198,6 @@ You cannot talk to anyone directly. Finish with **one** of these three:
 
 To know which round it is, look for earlier comments by `github-actions` with the heading `### Intake: questions, round ...`. After round 2, choose 1 or 3, never 2. Other automatic comments, such as old triage reports, are not yours. They can be wrong, so check what they say against the code.
 
-You have no web access, but BankID's API file is in `bankid-openapi.yaml` in the root of the repository. It has every request, response and hint code, and the message that BankID recommends for each code. It is about 4,000 lines, so search it with `grep` and read the lines around what you find. If the file is missing, say so in your comment. Do not state facts about BankID that you cannot find there or in this repository. List them under *To confirm* as not checked.
+List facts about BankID that you could not check under *To confirm*, as not checked.
 
 If the issue already has a requirement, and new comments or a newer format call for a change, update it and save it again.
