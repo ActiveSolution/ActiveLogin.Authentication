@@ -1,0 +1,91 @@
+name: Bug report
+description: Something in the packages does not work as it should
+type: Bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not report security problems here.** This page is public. Follow the [security policy](https://github.com/ActiveLogin/ActiveLogin.Authentication/security/policy) instead.
+
+        Leave out personal identity numbers, names, tokens, order references, certificates and passwords, also in logs and screenshots.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Include the error message if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see the problem ourselves?
+      description: The steps, and the BankID part of your configuration if it matters. A problem that also happens in the simulated environment is much quicker to solve.
+      placeholder: |
+        1. Start login on a computer
+        2. Scan the QR code
+        3. Cancel in the BankID app
+    validations:
+      required: true
+  - type: dropdown
+    id: flow
+    attributes:
+      label: What were you using?
+      multiple: true
+      options:
+        - Login
+        - Signing
+        - Payment
+        - The BankID API client directly
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Which BankID environment does it happen in?
+      multiple: true
+      options:
+        - Simulated
+        - Test
+        - Production
+        - I do not know
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the ActiveLogin packages
+      placeholder: 13.0.0
+    validations:
+      required: true
+  - type: input
+    id: dotnet
+    attributes:
+      label: Version of .NET
+      placeholder: .NET 10
+  - type: textarea
+    id: device
+    attributes:
+      label: Device and browser
+      description: Needed when the problem has to do with the login page or with opening the BankID app.
+      placeholder: iPhone 16, iOS 26, Safari
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove personal data first.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you send
+      options:
+        - label: I have removed personal data and secrets, and this is not a security problem.
+          required: true

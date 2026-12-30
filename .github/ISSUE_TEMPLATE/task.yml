@@ -1,0 +1,27 @@
+name: Task
+description: Work that is neither a bug nor a feature, such as documentation, tests or maintenance
+type: Task
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should be done, and why?
+      description: This page is public. Leave out personal data and secrets, and do not describe security problems here.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How do we know that it is done?
+      placeholder: Something that can be checked, one line for each.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Is there anything we should leave out?
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: To files, documentation or other issues.

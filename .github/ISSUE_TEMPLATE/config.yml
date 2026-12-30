@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://docs.activelogin.net
+    about: How to install, configure and use the packages
+  - name: Commercial support
+    url: https://activelogin.net/#support
+    about: Help with your own solution, or with older versions
