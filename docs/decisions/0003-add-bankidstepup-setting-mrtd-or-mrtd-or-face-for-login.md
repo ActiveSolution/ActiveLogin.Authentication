@@ -74,7 +74,7 @@ MessageShortName: RFA24 to RFA30                       // appended after RFA23
 
 1. **Api models:** `Requirement.StepUp` overload, `StepUp.Face` with `[JsonConstructor]`. (AC1, AC6, AC4)
 2. **Core flow and rule:** `BankIdStepUpMethods`, `StepUp` on `BankIdFlowOptions`, `BankIdAuthRequirements`, `BankIdSignData`, `BankIdPaymentData`; one helper in `BankIdFlowService` used by `GetAuthRequest`, `GetSignRequest`, `GetPaymentRequest` that resolves per-order or general, enforces the rule, and builds `stepUp` (and passes `mrtd: null` when used). (AC1, AC2, AC3, AC4)
-3. **AspNetCore settings and protected (redacted) `BankIdStepUp` on the three options classes, `StepUp` on sign and payment properties, `BankIdUiOptions.StepUp`, `ToBankIdFlowOptions`, `BankIdAuthHandler`, `BankIdSignService`, `BankIdPaymentService`, the two sign and payment controllers, and the appended, end-of-stream-guarded fields in `BankIdUiOptionsSerializer` and `BankIdUiStateSerializer`. (AC1, AC2, AC7)
+3. **AspNetCore settings and protected data:** `BankIdStepUp` on the three options classes, `StepUp` on sign and payment properties, `BankIdUiOptions.StepUp`, `ToBankIdFlowOptions`, `BankIdAuthHandler`, `BankIdSignService`, `BankIdPaymentService`, the two sign and payment controllers, and the appended, end-of-stream-guarded fields in `BankIdUiOptionsSerializer` and `BankIdUiStateSerializer`. (AC1, AC2, AC7)
 4. **Result:** `BankIdUiResult.FaceVerified`, `BankIdUiResultSerializer` (guarded read), `BankIdUiApiControllerBase.ConstructProtectedUiResult`, `ParseStepUp`. (AC6)
 5. **Hint codes and texts:** enum values, `MessageShortName`, mappings in `BankIdRecommendedUserMessage` (pending `userFace` RFA24, `userStepUp` RFA25; failed RFA26 to RFA30), English and Swedish text in `BankIdUserMessageLocalizer`. **Blocked until a maintainer supplies the texts.** (AC5)
 6. **Simulated environment:** `CompleteStepUpWithFace` on the client and in `BankIdSimulatedEnvironmentOptions` (wired in `UseSimulatedEnvironment(Action<...>)`), step-up result in `GetCompletionData`. (AC8)
@@ -85,7 +85,7 @@ MessageShortName: RFA24 to RFA30                       // appended after RFA23
 
 | AC | Test |
 |---|---|
-| AC1 | `Core.Test` (new `BankIdFlowService_Tests`, Moq on `IBankIdAppApiClient`): for login, signing and payment, `Mrtd | Face` sends `stepUp` `["mrtd","face"]`, `Mrtd` sends `["mrtd"]`, and `mrtd` is omitted. `Api.Test` `BankIdAppApiClient_Tests`: JSON of `Requirement` with `stepUp`. |
+| AC1 | `Core.Test` (new `BankIdFlowService_Tests`, Moq on `IBankIdAppApiClient`): for login, signing and payment, `Mrtd` combined with `Face` sends `stepUp` `["mrtd","face"]`, `Mrtd` sends `["mrtd"]`, and `mrtd` is omitted. `Api.Test` `BankIdAppApiClient_Tests`: JSON of `Requirement` with `stepUp`. |
 | AC2 | `Core.Test`: per-order value replaces the general one (including per-order `None` over a general `Mrtd`), and null uses the general one, in all three flows. `AspNetCore.Test`: per-order value in `BankIdSignProperties` and `BankIdPaymentProperties` reaches the request through the state cookie. |
 | AC3 | `Core.Test`: `Face` alone, and `Mrtd` with `RequireMrtd = true`, in all three flows, throw `InvalidOperationException` whose message names the rule, and the API client mock is never called. |
 | AC4 | `Core.Test` and `Api.Test`: with no step-up the JSON has no `stepUp` and still has `"mrtd": false` as before (all three request types). |
