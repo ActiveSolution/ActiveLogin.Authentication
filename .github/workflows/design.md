@@ -34,7 +34,7 @@ engine: copilot
 model: sonnet?effort=high
 timeout-minutes: 25
 max-ai-credits: 300
-max-daily-ai-credits: 500
+max-daily-ai-credits: 1000
 
 network: defaults
 
