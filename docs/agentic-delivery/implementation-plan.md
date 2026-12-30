@@ -32,7 +32,7 @@ This document explains how each part of the Evidi agentic delivery process can b
 6. **Agents prove their work** with one command that covers build, tests, public API compatibility and a real browser login against the simulated BankID service.
 7. **Autonomy is earned per change type** and lives in a reviewed policy file. Everything starts at level 1 except the published user documentation, where Copilot may approve pull requests from the start (level 3). Release to nuget.org always keeps a person.
 
-**What needs custom code.** Little: one policy check for pull requests, one gate guard for issues, one verification script and one metrics script. Everything else is GitHub configuration or Markdown.
+**What needs custom code.** Little: one policy check for pull requests, one gate guard for issues, one step that saves requirements, one verification script and one metrics script. Everything else is GitHub configuration or Markdown.
 
 **Start with intake and verification, not with faster coding.** Upstream data (section 2.2) shows that work waits before a pull request exists, not during review.
 
@@ -226,7 +226,7 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 
 **Two ways in, one skill.** Both use the same `requirements-interview` skill, so quality does not depend on the channel.
 
-- *Asynchronous:* the stakeholder fills in an issue form, and the intake agent asks follow-up questions as comments. Works for the public.
+- *Asynchronous:* the stakeholder fills in an issue form. A maintainer writes `/intake` on the issue, and the intake agent writes the requirement or asks questions as a comment. When they are answered, the maintainer writes `/intake` again. Works for the public, but only a maintainer can start it, which decides what gets worked on and keeps outsiders from spending our credits (D-30).
 - *Interactive:* an `intake` custom agent in Copilot interviews the stakeholder and creates the issue. Best for our own people.
 
 **Rules for the agent.** At most three questions per round and two rounds, then it hands over to a maintainer. It never invents answers. It searches for duplicates and links affected code and docs.
@@ -522,7 +522,7 @@ A person opens a PR against the policy file and the maintainer team approves it.
 
 | Threat | Protection |
 |---|---|
-| Instructions hidden in an issue or comment by an outsider | gh-aw ignores content from non-members on public repos by default. **Intake is the exception**, because it must read outsiders. It therefore gets no secrets, and may only comment, label and edit its own issue. |
+| Instructions hidden in an issue or comment by an outsider | gh-aw ignores content from non-members on public repos by default. **Intake is the exception**, because it must read outsiders. It therefore gets no secrets, can only read, and may ask for three things: one comment, the label `needs-human`, and saving a requirement. A small job of our own does the saving. It never touches the original request or an approved issue, and can only set risk, complexity and `gate/ready-proposed` (D-30). |
 | Requirement or design changed after approval | Approvals are tied to a fingerprint of the text; gate guard removes them on edit, and the policy check compares again (6.1, 6.4) |
 | Agent changes its own rules | Context, workflow and policy files are high risk and need the maintainer team |
 | Agent changes a workflow to read secrets | The repo holds no secrets. When Phase 3 needs one, it goes in an environment limited to `main`, so a PR branch cannot reach it (9.2). |
@@ -611,6 +611,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-27 | `docs/decisions/` holds decisions about the library only. Process decisions stay in this log, and those still in force move to a lasting `docs/process.md` when all phases are done. This plan is then kept as history. High-risk changes outside `src/` have their design approved in a comment on the issue (6.2) | Decided (2026-12-30) | Those who change the library should not have to read about the process. Upstream can take the library decisions without taking the process | *Records for process decisions too:* five of the first seven were about the process and hid the two about the library. *Write the process document now:* it would be rewritten several times | - |
 | D-28 | CodeQL is required through the ruleset rule for code scanning results. It blocks a PR that adds an alert of high or critical security severity, or another alert at error level. The workflow file stays | Decided (2026-12-30) | The CodeQL job passes as soon as the scan has finished, also when it finds something, so requiring the job would stop nothing. The rule does not depend on job names either. The workflow file keeps the setup under review, and it moves to upstream with the code | *Require the jobs by name:* blocks on a failed scan only. *GitHub's default setup:* no file to maintain and also scans the workflows, but the setup is then a repository setting that no PR shows | False alarms block PRs often |
 | D-29 | GitHub Code Quality is the code health check at Gate 3. CodeScene moves to Phase 5. Replaces D-17 | Decided (2026-12-30) by the project owner. Required for `main` since the same day | Built in, which fits the aim to use standard GitHub features. Blocks through a ruleset rule and needs no outside app with access to the code | *CodeScene now:* gives a score that shows gradual decline, and has a tool agents can use before the PR, but is one more service to connect. *Both at once:* two opinions on the same code | S9 shows that it cannot work as a gate, it starts to cost money for public repos, or code gets harder to maintain without findings |
+| D-30 | A maintainer starts intake with `/intake`. Our own job saves the requirement instead of gh-aw's built-in issue update | Recommended by the agent (2026-12-30), to be confirmed by the project owner when the PR is merged | Intake reads text from anyone, so it must not be able to open a gate. The built-in update has no limit on which labels the agent can add, so it could set `gate/ready-approved`. Labels set by a workflow do not start other workflows, so the gate guard would not notice | *Start on every new issue:* no waiting, but anyone can spend credits. *Built-in update:* no code of our own, but a hole in Gate 1. *Requirement as a comment:* no such risk, but goes against D-08 | gh-aw can limit labels in issue updates, or waiting for a maintainer slows intake down |
 
 ---
 
@@ -679,8 +680,10 @@ Each phase ends with something that can be shown. A phase starts when the previo
 
 ### Phase 2: Intake and Gates 1 and 2
 
-- [ ] Issue forms for bug, feature and task
-- [ ] `requirements-interview` skill, the `intake` workflow and the `intake` custom agent
+- [x] (2026-12-30) Issue forms for bug, feature and task. They set the issue type, warn about personal data and send security problems to the security policy. They replace the two old templates
+- [x] (2026-12-30) `requirements-interview` skill, the `intake` workflow and the `intake` custom agent. Written and tested locally, not yet run on GitHub
+- [ ] First real run of intake, on issue #11. Compare with upstream #576, and check the cost and which model was used
+- [ ] Check in CI that the `.lock.yml` files are up to date (D-04)
 - [ ] Gate guard workflow
 - [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
 - [ ] Design workflow and decision record template
