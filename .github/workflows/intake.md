@@ -110,7 +110,7 @@ safe-outputs:
               }
               const missing = HEADINGS.filter(heading => !new RegExp(`^## ${heading}\\s*$`, 'm').test(requirement));
               if (missing.length > 0) throw new Error(`Missing headings: ${missing.join(', ')}`);
-              if (!/\*\*AC1\*\*/.test(requirement)) throw new Error('There is no criterion AC1');
+              if (!/\*\*AC\d+\*\*/.test(requirement)) throw new Error('There is no numbered criterion, such as AC1');
               // The text and the labels must say the same thing.
               for (const [name, level] of [['Risk', risk], ['Complexity', complexity]]) {
                 const written = requirement.match(new RegExp(`\\*\\*${name}:\\*\\*\\s*(low|medium|high)\\b`, 'i'));
@@ -130,18 +130,19 @@ safe-outputs:
                 throw new Error(`The issue has risk/${LEVELS[current]}, and only a maintainer may lower it to ${risk}`);
               }
 
-              // Only the text between the markers is ever replaced. The original request stays as it was written.
+              // Our requirement is always at the very top, and only that part is ever replaced.
+              // The original request stays as it was written, even if it shows the markers in a code example.
               const text = `${START}\n${sanitizeContent(requirement).trim()}\n${END}`;
               const old = issue.body ?? '';
-              const starts = old.split(START).length - 1;
-              const ends = old.split(END).length - 1;
+              const withoutCode = old.replace(/^ *(```|~~~)[\s\S]*?^ *\1.*$/gm, '').replace(/`[^`\n]*`/g, '');
+              const managed = old.slice(0, old.indexOf(END) + END.length);
               let body;
-              if (starts === 0 && ends === 0) {
-                body = `${text}\n\n---\n\n## Original request\n\n${old}`;
-              } else if (starts === 1 && ends === 1 && old.indexOf(START) < old.indexOf(END)) {
-                body = old.slice(0, old.indexOf(START)) + text + old.slice(old.indexOf(END) + END.length);
+              if (old.trimStart().startsWith(START) && old.includes(END) && !/^## Original request/m.test(managed)) {
+                body = text + old.slice(managed.length);
+              } else if (withoutCode.includes(START) || withoutCode.includes(END)) {
+                throw new Error('The marked requirement is damaged or not at the top of the issue. A person must repair it');
               } else {
-                throw new Error('The markers in the issue text are damaged. A person must repair them');
+                body = `${text}\n\n---\n\n## Original request\n\n${old}`;
               }
               await github.rest.issues.update({ ...context.repo, issue_number, body });
 
