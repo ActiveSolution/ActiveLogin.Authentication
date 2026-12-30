@@ -30,11 +30,11 @@ imports:
   - shared/bankid-api.md
 
 engine: copilot
-# The same choice as for intake (D-32).
+# The same choice as for intake (D-32). The limits are higher, since a design takes much more work.
 model: sonnet?effort=high
-timeout-minutes: 15
-max-ai-credits: 200
-max-daily-ai-credits: 500
+timeout-minutes: 25
+max-ai-credits: 300
+max-daily-ai-credits: 1000
 
 network: defaults
 
