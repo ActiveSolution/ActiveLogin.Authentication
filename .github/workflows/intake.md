@@ -32,6 +32,8 @@ max-daily-ai-credits: 500
 network: defaults
 
 tools:
+  # The agent reads files but never changes them. Editing is on by default.
+  edit: false
   bash: ["cat", "grep", "head", "ls", "tail", "wc"]
   github:
     toolsets: [issues, search]

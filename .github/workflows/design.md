@@ -39,7 +39,9 @@ max-daily-ai-credits: 500
 network: defaults
 
 tools:
-  bash: ["cat", "find", "grep", "head", "ls", "tail", "wc"]
+  # The agent reads files but never changes them. Editing is on by default.
+  edit: false
+  bash: ["cat", "grep", "head", "ls", "tail", "wc"]
   github:
     toolsets: [issues, search]
     # The agent must be able to read what people outside the project write, as in intake.
