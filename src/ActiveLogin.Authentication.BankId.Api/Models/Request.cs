@@ -119,6 +119,7 @@ public abstract class Request
     /// </param>
     /// <param name="userVisibleTransaction">Information about the transaction being approved.</param>
     public Request(string endUserIp, string? userVisibleData, byte[]? userNonVisibleData, Requirement? requirement, string? userVisibleDataFormat, string? returnUrl = null, bool? returnRisk = null, List<string>? riskFlags = null, UserVisibleTransaction? userVisibleTransaction = null, DeviceDataWeb ? web = null, DeviceDataApp? app = null)
+            // Quality gate test: this comment sits next to old findings.
     {
         if (this is SignRequest && userVisibleData == null)
         {
