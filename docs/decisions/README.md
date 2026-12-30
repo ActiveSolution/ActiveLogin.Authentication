@@ -9,11 +9,11 @@ A decision record explains an important choice about the library: what we decide
 
 ## When to write one
 
-- The change is high risk. The record is then the design, and merging it is the approval.
+- A high-risk change touches something in `src/`. The record is then the design, and merging it is the approval.
 - The choice is hard to reverse, or people will ask why.
 - You want to change or replace an earlier decision.
 
-Small and temporary choices do not need a record. Decisions about how we work, such as gates and risk levels, do not belong here. They are in the decision log of the [implementation plan](../agentic-delivery/implementation-plan.md#10-decision-log).
+Small and temporary choices do not need a record. Decisions about how we work, such as gates, workflows and agent instructions, do not belong here. Their design is approved in a comment on the issue, also when the risk is high, and the decision is kept in the log of the [implementation plan](../agentic-delivery/implementation-plan.md#10-decision-log).
 
 ## How
 

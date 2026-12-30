@@ -208,7 +208,7 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 | | Low | Medium | High |
 |---|---|---|---|
 | **1 Ready** | Maintainer confirms need and approach in one step | Maintainer confirms | Maintainer confirms; security considerations written down |
-| **2 Design** | Covered by gate 1 (short approach note) | Maintainer approves a design comment on the issue | Decision record in its own PR, approved by a maintainer |
+| **2 Design** | Covered by gate 1 (short approach note) | Maintainer approves a design comment on the issue | Changes in `src/`: decision record in its own PR, approved by a maintainer. Otherwise: as for medium risk (6.2) |
 | **3 Pull request** | 1 approval; reviewer looks at test evidence. For `docs/articles/**` only, the approval may be Copilot's (section 8) | 1 approval; reviewer looks at evidence and the main code | 2 approvals, one from the maintainer team; full code review; device check if relevant |
 | **4 Release** | Person | Person | Person, with a security note in the release |
 
@@ -253,8 +253,8 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 | Gate | What is fingerprinted | The approval is removed when |
 |---|---|---|
 | 1 Ready | The issue text, including the short approach note for low risk | The issue text changes |
-| 2 Design, medium risk | The design comment | That comment is edited or deleted, or another comment replaces it |
-| 2 Design, high risk | The merged decision record | A later PR changes or replaces the record |
+| 2 Design, medium risk, or high risk outside `src/` | The design comment | That comment is edited or deleted, or another comment replaces it |
+| 2 Design, high risk in `src/` | The merged decision record | A later PR changes or replaces the record |
 
 Losing Gate 1 also removes Gate 2, because the design was made for the old requirement. Only comments written by the gate guard itself count as records.
 
@@ -262,7 +262,12 @@ Losing Gate 1 also removes Gate 2, because the design was made for the old requi
 
 A design agent starts when Gate 1 passes. It reads the context and proposes an approach: affected packages, public API changes shown as signatures, alternatives, test plan with each criterion mapped to a test, and documentation impact. It checks the proposal against the guardrails and existing decision records.
 
-Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`, which applies to that version of the design comment only (6.1). High risk is approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. When it is merged, the gate guard sets `gate/design-approved` on the issue.
+Low risk skips this, since the approach note was approved at Gate 1. The agent sets `gate/design-proposed` when the design is ready. Medium risk is approved with `gate/design-approved`, which applies to that version of the design comment only (6.1). High risk depends on what the change touches:
+
+- **Something in `src/`, which is what users of the packages receive:** approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. When it is merged, the gate guard sets `gate/design-approved` on the issue.
+- **Nothing in `src/`,** such as workflows, policy, agent instructions and build scripts: approved with a design comment, as for medium risk. A lasting decision is also added to the decision log (section 10, later `docs/process.md`) in the PR that makes the change. Gate 3 keeps all its rules for high risk.
+
+The line is drawn by path so that a script can check it (6.4). A change that touches both needs the decision record.
 
 ### 6.3 Build
 
@@ -304,6 +309,7 @@ The workflow and script must also come from `main` (a `pull_request_target` trig
 |---|---|---|
 | Decision record: changes **only** `docs/decisions/**` | Gate 1. Merging it *is* Gate 2 | One maintainer, never an agent. No acceptance verdict, since nothing is built yet |
 | Low risk | Gate 1, which covers the design | As in 5.3 |
+| High risk that changes `src/` | Gates 1 and 2, where Gate 2 is a merged decision record. A design comment is not enough | As in 5.3 |
 | All others | Gates 1 and 2 | As in 5.3 |
 
 **When the policy check runs again.** An old green result must never survive a change in what it was based on. Every event below sets the result to *pending* on the latest commit of each affected PR, which blocks merging, and then runs the check again:
@@ -595,7 +601,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-24 | Maintainer team of three in the fork: the project owner, a second approver for agent PRs and a third maintainer | Decided (2026-12-29); people to be confirmed | Smallest team that can approve high-risk agent PRs while the pilot uses the project owner's token | A larger team: more slack, can be added later | High-risk PRs wait because someone is away, or the machine account is in place (D-12) |
 | D-25 | Solo period first: the project owner can merge without another person's approval, but never without a PR and passing checks | Decided (2026-12-29), temporary | One person works on the project at first, and GitHub does not allow approving your own PR | *Require no approvals at all:* simpler, but any token that can merge could then do so without a person, and the exception would leave no trace. *Wait for a second maintainer:* stops the work | A second maintainer is active, and at the latest before the move to upstream |
 | D-26 | macOS is left out of the `Build` workflow and the required checks for now | Decided (2026-12-29), temporary | The macOS package job took about 6.5 minutes, and the slowest of the others under 3. Every PR waited for it | *Run macOS but do not require it:* still possible later, but keeps a slow job on every PR | An error shows up on macOS only, and at the latest before the move to upstream |
-| D-27 | `docs/decisions/` holds decisions about the library only. Process decisions stay in this log, and those still in force move to a lasting `docs/process.md` when all phases are done. This plan is then kept as history | Decided (2026-12-30) | Those who change the library should not have to read about the process. Upstream can take the library decisions without taking the process | *Records for process decisions too:* five of the first seven were about the process and hid the two about the library. *Write the process document now:* it would be rewritten several times | - |
+| D-27 | `docs/decisions/` holds decisions about the library only. Process decisions stay in this log, and those still in force move to a lasting `docs/process.md` when all phases are done. This plan is then kept as history. High-risk changes outside `src/` have their design approved in a comment on the issue (6.2) | Decided (2026-12-30) | Those who change the library should not have to read about the process. Upstream can take the library decisions without taking the process | *Records for process decisions too:* five of the first seven were about the process and hid the two about the library. *Write the process document now:* it would be rewritten several times | - |
 
 ---
 
@@ -675,7 +681,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Acceptance reviewer workflow
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
-**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an edited design, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved.
+**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an edited design, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when it only has a design comment.
 
 ### Phase 4: Release and Gate 4
 
