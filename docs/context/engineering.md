@@ -19,7 +19,7 @@ How code is written, tested and finished here. If a rule can be a compiler setti
 - Take dependencies through the constructor and register the default in the matching `Add...` method. Use `IBankIdFlowSystemClock` or `TimeProvider` for time, never `DateTime.Now`.
 - Use `ConfigureAwait(false)` in `Api`. The other packages run in ASP.NET Core and do not need it.
 - Comments explain why. Much in this code depends on how phones and browsers behave, and a comment is the only trace of it. Keep those comments when you move code.
-- Texts that end users see go in both resource files, English and Swedish, with the same keys.
+- Texts that end users see exist in English and Swedish. Buttons and headings go in both resource files with the same keys, and BankID's status messages in `BankIdUserMessageStringLocalizer`.
 
 ## Tests
 

@@ -44,7 +44,7 @@ Rules to keep:
 
 ## Hint codes and messages
 
-`CollectHintCode` lists the codes we know. `BankIdRecommendedUserMessage` maps status, hint code, device and flow to an RFA message. The texts are in `ActiveLoginResources.resx` and `ActiveLoginResources.sv.resx`.
+`CollectHintCode` lists the codes we know. `BankIdRecommendedUserMessage` maps status, hint code, device and flow to an RFA message. The texts, in English and Swedish, are in `BankIdUserMessageStringLocalizer` in `Core`.
 
 BankID may add hint codes at any time, so **an unknown code must never be treated as an error in itself.** The converters turn it into `Unknown`. A pending order then shows RFA21 and continues, and a failed order shows RFA22.
 
