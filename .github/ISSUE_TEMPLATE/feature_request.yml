@@ -1,0 +1,52 @@
+name: Feature request
+description: Something you need that the packages cannot do today
+type: Feature
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the need rather than the code. We may ask a few questions before we decide.
+
+        This page is public. Leave out personal data, and anything confidential about your organization.
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs this, and what problem does it solve?
+      placeholder: We run a service where some logins need stronger proof of identity. Today we cannot ask for it.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What should be possible?
+      description: Describe what happens, step by step if you can. Examples help, also of what should not happen.
+    validations:
+      required: true
+  - type: dropdown
+    id: flow
+    attributes:
+      label: What does it concern?
+      multiple: true
+      options:
+        - Login
+        - Signing
+        - Payment
+        - The BankID API client directly
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you solve it today?
+      description: Also mention other solutions you have considered.
+  - type: textarea
+    id: scope
+    attributes:
+      label: Is there anything we should leave out?
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: For example to the part of the BankID documentation that describes it.
