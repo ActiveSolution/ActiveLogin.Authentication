@@ -72,7 +72,6 @@ The repo already had two gh-aw workflows (`issue-triage`, `issue-agent-assignmen
 | The PR added an optional constructor parameter. That is a **binary breaking change**, and nobody was told. | API compatibility must be checked by a tool. | D-13 |
 | CI on the PR waited for a manual "approve and run". | The agent never saw the CI result. | D-14 |
 | The PR was opened in the name of the person who owns the token. | That person's approval does not count on the PR. | D-12 |
-| One run failed because the compiled `.lock.yml` was out of date. | Compiling must be checked in CI. | D-04 |
 
 For comparison, upstream issue `ActiveLogin/ActiveLogin.Authentication#576` describes the same feature with 15 acceptance criteria. That is the quality level intake should produce.
 
@@ -91,7 +90,7 @@ Measured on 2026-12-29.
 | Line coverage by each project's own tests | Api 79 %, UAParser 88 %, AspNetCore 63 %, Core 32 %, AzureKeyVault 31 % | Core is also exercised by the AspNetCore tests (49 %) |
 | Projects with no test project | AzureMonitor, QRCoder | |
 | Cost of one triage run | about 17 AI credits, roughly USD 0.17 | One observation |
-| Cost of one intake run | 4 to 7 AI credits, roughly USD 0.04 to 0.07, including the safety check. With Claude Sonnet (D-32), about 24, roughly USD 0.24 | Four runs on issue #30 with Claude Haiku, and one on issue #34 with Claude Sonnet before its effort was set to high |
+| Cost of one intake run | 4 to 7 AI credits, roughly USD 0.04 to 0.07, including the safety check. With Claude Sonnet (D-32), about 24 with medium effort and 34 with high effort, roughly USD 0.24 and 0.34 | Four runs on issue #30 with Claude Haiku, and one each on issues #34 and #36 with Claude Sonnet |
 
 ### 2.3 Strengths to build on
 
@@ -585,7 +584,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-01 | Use built-in GitHub features first; custom code only where GitHub has a gap | Decided | Easy for others to copy; little to maintain | Own portal or orchestrator | A gap keeps costing us time |
 | D-02 | Pilot in the fork, then propose the process to upstream, which would be the final showcase | Decided (2026-12-29) | Safe place to fail; upstream has real users | Start upstream: mistakes would affect users. Stay in the fork: fewer real requests to show the process on | Phase 4 exit criteria are met, or upstream's maintainers prefer something else |
 | D-03 | gh-aw for event-driven agents, Copilot cloud agent for code | Decided (2026-12-29) | Each is safest at its own task; both worked in our tests | gh-aw for everything: weaker for longer coding. Copilot for everything: no event triggers or typed outputs | Assignment by token stays troublesome |
-| D-04 | Pin the gh-aw version; CI fails if `.lock.yml` is out of date | Decided (2026-12-29) | A stale lock file already caused a failed run | Trust people to remember | - |
+| D-04 | Pin the gh-aw version | Decided (2026-12-29) | An upgrade can change how the workflows run, so it should be a deliberate step (S1) | - | - |
 | D-05 | One knowledge base in `docs/`, with `AGENTS.md` as the map | Decided (2026-12-29) | One source for people and agents; reviewed like code | Wiki: no PR review. Separate AI docs: drift apart | - |
 | D-06 | Rules are proposed by agents and accepted by people through PRs | Decided (2026-12-29) | Keeps context current without letting agents rewrite their own rules | Agents may approve rule changes | Not planned; also excluded from level 3 for docs |
 | D-07 | Labels carry gate state, risk and complexity | Decided (2026-12-29) | Public, portable to upstream, logged with a name, can trigger workflows | *Issue fields:* shared by the whole organization and hidden from the public by default. *Project status:* harder to trigger on. *Environments for gates 1 and 2:* approval sits on a run page, not on the issue | Issue status leaves preview |
@@ -688,8 +687,9 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) Rework intake after a review of the first runs: fewer questions, shorter requirements, and BankID's API file for the agent (D-31)
 - [x] (2026-12-30) Choose the model for intake: Claude Sonnet, with a limit of 200 AI credits per run (D-32)
 - [x] (2026-12-30) Run the reworked intake on issue #34, a copy of #30, and compare with the first result and with upstream #576. Better, but not ready for Gate 1. Results below
-- [ ] Run intake on issue #34 again, with high reasoning effort
-- [ ] Check in CI that the `.lock.yml` files are up to date (D-04)
+- [x] (2026-12-30) Run intake with high reasoning effort, on issue #36, which is a new copy of the same request. Results below
+- [ ] Correct two criteria on issue #36, decide on Gate 1, and close issue #30 as a duplicate
+- [ ] Try intake on a new and less complete request, to see that it asks when it should
 - [ ] Gate guard workflow
 - [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
 - [ ] Design workflow and decision record template
@@ -720,7 +720,7 @@ On the invented request, that the QR code should be valid for five minutes, the 
 
 More rules did not make the smaller model reliable. GitHub chooses it because the default goal is low cost. Intake therefore uses Claude Sonnet (D-32). We estimated 40 to 110 AI credits per run.
 
-**First run of the reworked intake on GitHub (2026-12-30).** One run on issue #34, which is a copy of the original request in #30, with Claude Sonnet 5.5 and no reasoning effort set. The download of BankID's API file worked, the original request was not changed, and the safety check kept its small model.
+**First run of the reworked intake on GitHub (2026-12-30).** One run on issue #34, which is a copy of the original request in #30, with Claude Sonnet 5.5 and no reasoning effort set, which means medium. The download of BankID's API file worked, the original request was not changed, and the safety check kept its small model.
 
 | | Issue #30, before | Issue #34, reworked |
 |---|---|---|
@@ -739,9 +739,15 @@ It is still not good enough for Gate 1:
 - Three of the seven hint codes were missing.
 - What happens when the old setting is on for all orders and one order uses the new one was decided in a criterion, but not listed under *To confirm*.
 
-The agent made 7 lookups, against about 20 in the local trials with Sonnet. It did not open the BankID document, and did not search for duplicates, so it missed that issue #30 is the same request. The skill already asks for both, so more instructions are unlikely to help. Intake therefore runs with high reasoning effort from now on. The effect and the cost are not measured yet.
+The agent made 7 lookups, against about 20 in the local trials with Sonnet. It did not open the BankID document, and did not search for duplicates, so it missed that issue #30 is the same request. The skill already asks for both, so more instructions are unlikely to help. Intake therefore runs with high reasoning effort from now on.
 
-**Exit:** issue #34, which replaces #30 and #11, is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
+**Run with high effort (2026-12-30).** One run on issue #36, a new copy of the same request. No questions, 9 criteria, about 890 words, 6 minutes and about 34 AI credits.
+
+- **Better:** the agent opened the BankID document, made 11 lookups instead of 7, and found that issues #30, #34 and #11 are the same request. All seven hint codes are there with the right message numbers, and we found no wrong claims about the code.
+- **Still wrong:** one criterion includes a change to `docs/context/`, which the guardrails say must be a change of its own. Another promises that orders in progress survive an upgrade, which makes the change harder than it needs to be.
+- **Not a fair comparison:** the agent also read issue #30 and followed the decisions there. That is what it should do, but it means that some of the improvement does not come from the higher effort.
+
+**Exit:** issue #36, which replaces #34, #30 and #11, is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
 
 ### Phase 3: Build and Gate 3
 
