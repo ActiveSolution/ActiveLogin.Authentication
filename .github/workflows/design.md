@@ -165,7 +165,8 @@ safe-outputs:
                 } catch (error) {
                   if (error.status !== 404 && error.status !== 422) throw error;
                 }
-                if (previous && previous.author?.login !== BOT) {
+                // Amending keeps the bot as author, so check the committer too. For commits through the API that is GitHub itself.
+                if (previous && !(previous.author?.login === BOT && [BOT, 'web-flow'].includes(previous.committer?.login))) {
                   throw new Error(`A person has changed the branch ${branch}, so it is not overwritten`);
                 }
 

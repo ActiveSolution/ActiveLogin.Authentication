@@ -699,7 +699,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] First real run of the design workflow, when an issue has passed Gate 1
 - [ ] Public project board
 
-**Trials of the design workflow (2026-12-30).** Two local trials with Claude Sonnet: the requirement in issue #36, which is not approved yet, and a small invented one about missing hint codes. The rules of the save job were tested with 43 cases. The workflow has not run on GitHub, so the cost is not measured.
+**Trials of the design workflow (2026-12-30).** Two local trials with Claude Sonnet: the requirement in issue #36, which is not approved yet, and a small invented one about missing hint codes. The rules of the save job were tested with 46 cases. The workflow has not run on GitHub, so the cost is not measured.
 
 | | Issue #36, high risk | Invented, medium risk |
 |---|---|---|
