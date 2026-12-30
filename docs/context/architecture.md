@@ -59,7 +59,7 @@ What happens in each of them:
 |---|---|
 | Fields sent to BankID | `Api/Models`, then the three `Get...Request` methods in `Core/Flow/BankIdFlowService.cs` |
 | A setting for application developers | `BankIdAuthOptions`, `BankIdSignOptions`, `BankIdPaymentOptions`, then `BankIdUiOptions`, its serializer and `BankIdFlowOptions` |
-| Status messages to end users | `Api/UserMessage` for which message, `AspNetCore/Resources/*.resx` for the text in English and Swedish |
+| Status messages to end users | `Api/UserMessage` for which message, `BankIdUserMessageStringLocalizer` in `Core/UserMessage` for the text in English and Swedish. Buttons and headings are in `AspNetCore/Resources/*.resx` |
 | How the BankID app is opened | `Core/Launcher` |
 | QR content | `Core/Qr` |
 | Events and logging | `Core/Events` |

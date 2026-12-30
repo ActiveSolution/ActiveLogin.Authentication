@@ -602,6 +602,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-25 | Solo period first: the project owner can merge without another person's approval, but never without a PR and passing checks | Decided (2026-12-29), temporary | One person works on the project at first, and GitHub does not allow approving your own PR | *Require no approvals at all:* simpler, but any token that can merge could then do so without a person, and the exception would leave no trace. *Wait for a second maintainer:* stops the work | A second maintainer is active, and at the latest before the move to upstream |
 | D-26 | macOS is left out of the `Build` workflow and the required checks for now | Decided (2026-12-29), temporary | The macOS package job took about 6.5 minutes, and the slowest of the others under 3. Every PR waited for it | *Run macOS but do not require it:* still possible later, but keeps a slow job on every PR | An error shows up on macOS only, and at the latest before the move to upstream |
 | D-27 | `docs/decisions/` holds decisions about the library only. Process decisions stay in this log, and those still in force move to a lasting `docs/process.md` when all phases are done. This plan is then kept as history. High-risk changes outside `src/` have their design approved in a comment on the issue (6.2) | Decided (2026-12-30) | Those who change the library should not have to read about the process. Upstream can take the library decisions without taking the process | *Records for process decisions too:* five of the first seven were about the process and hid the two about the library. *Write the process document now:* it would be rewritten several times | - |
+| D-28 | CodeQL is required through the ruleset rule for code scanning results. It blocks a PR that adds an alert of high or critical security severity, or another alert at error level. The workflow file stays | Decided (2026-12-30) | The CodeQL job passes as soon as the scan has finished, also when it finds something, so requiring the job would stop nothing. The rule does not depend on job names either. The workflow file keeps the setup under review, and it moves to upstream with the code | *Require the jobs by name:* blocks on a failed scan only. *GitHub's default setup:* no file to maintain and also scans the workflows, but the setup is then a repository setting that no PR shows | False alarms block PRs often |
 
 ---
 
@@ -613,7 +614,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 
 - [x] (2026-12-29) Settle the questions in section 12 that block this phase (Q3)
 - [x] (2026-12-29) Enable the `CodeQL` workflow in the fork. It was off because the repo is a fork. Make it a required check once it has run reliably on a few PRs
-- [x] (2026-12-29, `main: always`) Ruleset *Always* for `main`: PR required, conversations resolved, all `Build` checks, no force push or deletion, no bypass. `Test` is not required: it is disabled in the fork, and `Build` runs the same tests
+- [x] (2026-12-29, `main: always`) Ruleset *Always* for `main`: PR required, conversations resolved, all `Build` checks, no force push or deletion, no bypass. `Test` is not required: it is disabled in the fork, and `Build` runs the same tests. Code scanning results were added on 2026-12-30 (D-28)
 - [x] (2026-12-29, `main: approval`) Ruleset *Approval* for `main`: 1 approval, last push approved by someone else, bypass for repository admins on PRs only (D-25)
 - [ ] Required reviewer rule: maintainer team for high-risk paths, when the solo period ends
 - [x] (2026-12-29) Turn off "Allow GitHub Actions to create and approve pull requests". It is one setting for both, so workflows can no longer **open** PRs with their built-in token either (Q10)
@@ -625,7 +626,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] When the solo period ends: confirm the two other maintainers, create the team with write access to the fork (no team has access today), and remove the bypass
 - [x] (2026-12-29) Decide what happens to the two existing workflows: deleted on `feature/agentic`, to be replaced by intake and gate guard. They are disabled in the fork's Actions settings, and the files leave `main` when that branch is merged
 
-> Required checks are matched by exact job name. Renaming a job or changing the matrix in `build.yml` blocks every PR until the ruleset is updated.
+> Required checks are matched by exact job name. Renaming a job or changing the matrix in `build.yml` blocks every PR until the ruleset is updated. This does not apply to CodeQL, which is required through its results.
 
 **Spikes, all small, before anything depends on the answer**
 
@@ -659,7 +660,8 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) New `copilot-setup-steps.yml` (the old one was removed in PR #15) and a dev container with .NET 10. `verify.ps1` passes at level 2 in a clean Linux container
 - [x] (2026-12-30, PR #21) Let a cloud agent run `verify.ps1` from a clean start. It passed at level 2 on the first try, with nothing to install or work around. The task did not name the command: the agent found it in `AGENTS.md`, and read the guardrails and engineering guidelines too. The whole session took about 3 minutes
 - [ ] When Phase 2 starts: decide whether the cloud agent needs the gh-aw tool, which the old setup file installed
-- [ ] Add TypeScript to CodeQL, and make CodeQL a required check. Consider GitHub's built-in default setup instead of the workflow file: it needs no file and also covers TypeScript and the workflows themselves. Set up CodeScene
+- [x] (2026-12-30) CodeQL also scans the TypeScript client, on version 4 of the action since version 3 is deprecated. `main: always` requires its results (D-28)
+- [ ] Set up CodeScene
 - [x] (2026-12-29) Copilot approvals turned on, limited to `docs/articles/**`. The limit was confirmed with PR #17 (S7)
 - [ ] Start the sampling log for changes that Copilot approved
 
