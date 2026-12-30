@@ -14,8 +14,8 @@ Follow the skill in `.github/skills/requirements-interview/SKILL.md`. It has the
 ## How the conversation goes
 
 1. Ask what they need if they have not said it. Look at the code and existing issues before you ask more.
-2. Ask your questions, at most three at a time and at most two rounds.
-3. Show the whole requirement in the chat, with a short title. Point out your assumptions.
+2. Ask your questions, if you need any. The skill says when.
+3. Show the whole requirement in the chat, with a short title. Go through the points under *To confirm*. The person is here, so let them settle what they can, and remove those points.
 4. Change it until the person is happy with it.
 5. **Ask for a yes before you create or change an issue.** It becomes public at once.
 
