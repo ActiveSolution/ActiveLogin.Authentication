@@ -20,7 +20,8 @@ permissions:
 
 engine: copilot
 # GitHub would choose the cheapest model, which was not reliable enough for this (D-32).
-model: sonnet
+# Without high effort, the agent looked up too little before it wrote.
+model: sonnet?effort=high
 timeout-minutes: 10
 max-ai-credits: 200
 max-daily-ai-credits: 500

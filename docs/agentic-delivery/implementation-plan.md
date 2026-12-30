@@ -91,7 +91,7 @@ Measured on 2026-12-29.
 | Line coverage by each project's own tests | Api 79 %, UAParser 88 %, AspNetCore 63 %, Core 32 %, AzureKeyVault 31 % | Core is also exercised by the AspNetCore tests (49 %) |
 | Projects with no test project | AzureMonitor, QRCoder | |
 | Cost of one triage run | about 17 AI credits, roughly USD 0.17 | One observation |
-| Cost of one intake run | 4 to 7 AI credits, roughly USD 0.04 to 0.07, including the safety check. With Claude Sonnet (D-32), an estimated 40 to 110 | Four runs on issue #30 with Claude Haiku. The Sonnet figure is not measured yet |
+| Cost of one intake run | 4 to 7 AI credits, roughly USD 0.04 to 0.07, including the safety check. With Claude Sonnet (D-32), about 24, roughly USD 0.24 | Four runs on issue #30 with Claude Haiku, and one on issue #34 with Claude Sonnet before its effort was set to high |
 
 ### 2.3 Strengths to build on
 
@@ -613,7 +613,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-29 | GitHub Code Quality is the code health check at Gate 3. CodeScene moves to Phase 5. Replaces D-17 | Decided (2026-12-30) by the project owner. Required for `main` since the same day | Built in, which fits the aim to use standard GitHub features. Blocks through a ruleset rule and needs no outside app with access to the code | *CodeScene now:* gives a score that shows gradual decline, and has a tool agents can use before the PR, but is one more service to connect. *Both at once:* two opinions on the same code | S9 shows that it cannot work as a gate, it starts to cost money for public repos, or code gets harder to maintain without findings |
 | D-30 | A maintainer starts intake with `/intake`. Our own job saves the requirement instead of gh-aw's built-in issue update | Decided (2026-12-30) by the project owner, by merging PR #32 | Intake reads text from anyone, so it must not be able to open a gate. The built-in update has no limit on which labels the agent can add, so it could set `gate/ready-approved`. Labels set by a workflow do not start other workflows, so the gate guard would not notice | *Start on every new issue:* no waiting, but anyone can spend credits. *Built-in update:* no code of our own, but a hole in Gate 1. *Requirement as a comment:* no such risk, but goes against D-08 | gh-aw can limit labels in issue updates, or waiting for a maintainer slows intake down |
 | D-31 | Intake assumes what it reasonably can instead of asking, and keeps requirements short | Decided (2026-12-30) by the project owner, after a review of the first runs on issue #30 | A maintainer reads every requirement at Gate 1 anyway, so rejecting an assumption costs a minute, while a question stops the work. A short text is read, a long one is skimmed | *Ask about every open point:* fewer surprises at Gate 1, but five questions and three runs for one issue. *Assume without listing it:* faster, but hides choices from the maintainer | Assumptions are often rejected at Gate 1, or wrong ones are found later |
-| D-32 | Intake uses Claude Sonnet, with a limit of 200 AI credits per run | Decided (2026-12-30) by the project owner, after ten local trials on the request in issue #30 | Everything after Gate 1 builds on the requirement, so a weak one costs more than the run. Seven of eight trials with Claude Haiku had serious faults, and neither of the two with Sonnet. The workflow names `sonnet` without a version, so it follows the newest one in our Copilot plan. The safety check keeps its small model | *Let GitHub choose:* about a tenth of the cost, but it picks the cheapest model. *GitHub's balanced or robust level:* may choose a good model, but not the same one each time, and we have not tried it | Measured cost is much higher than estimated, or a cheaper model passes the same trials |
+| D-32 | Intake uses Claude Sonnet with high reasoning effort, and a limit of 200 AI credits per run | Decided (2026-12-30) by the project owner, after ten local trials on the request in issue #30. High effort was added the same day, after the run on issue #34 | Everything after Gate 1 builds on the requirement, so a weak one costs more than the run. Seven of eight trials with Claude Haiku had serious faults, and neither of the two with Sonnet. The workflow names `sonnet` without a version, so it follows the newest one in our Copilot plan. Without a set effort, the agent looked up too little and wrote a wrong claim. The safety check keeps its small model | *Let GitHub choose:* about a tenth of the cost, but it picks the cheapest model. *GitHub's balanced or robust level:* may choose a good model, but not the same one each time, and we have not tried it | Measured cost is much higher than estimated, or a cheaper model passes the same trials |
 
 ---
 
@@ -687,7 +687,8 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) First real runs of intake, on issue #30, which has the same text as #11. Results below
 - [x] (2026-12-30) Rework intake after a review of the first runs: fewer questions, shorter requirements, and BankID's API file for the agent (D-31)
 - [x] (2026-12-30) Choose the model for intake: Claude Sonnet, with a limit of 200 AI credits per run (D-32)
-- [ ] Run the reworked intake on issue #30. Compare with the first result and with upstream #576
+- [x] (2026-12-30) Run the reworked intake on issue #34, a copy of #30, and compare with the first result and with upstream #576. Better, but not ready for Gate 1. Results below
+- [ ] Run intake on issue #34 again, with high reasoning effort
 - [ ] Check in CI that the `.lock.yml` files are up to date (D-04)
 - [ ] Gate guard workflow
 - [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
@@ -717,9 +718,30 @@ The process worked, but the result was weaker than it looked at first. A review 
 
 On the invented request, that the QR code should be valid for five minutes, the agent at first asked its questions without saying that BankID's limit is 30 seconds. The skill now says to start with such a limit and to propose what is possible.
 
-More rules did not make the smaller model reliable. GitHub chooses it because the default goal is low cost. Intake therefore uses Claude Sonnet (D-32). A run costs an estimated 40 to 110 AI credits (USD 0.40 to 1.10). The version in our Copilot plan may differ from the one in the trials, so the first run on GitHub must confirm both the quality and the cost.
+More rules did not make the smaller model reliable. GitHub chooses it because the default goal is low cost. Intake therefore uses Claude Sonnet (D-32). We estimated 40 to 110 AI credits per run.
 
-**Exit:** issue #30, which replaces #11, is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
+**First run of the reworked intake on GitHub (2026-12-30).** One run on issue #34, which is a copy of the original request in #30, with Claude Sonnet 5.5 and no reasoning effort set. The download of BankID's API file worked, the original request was not changed, and the safety check kept its small model.
+
+| | Issue #30, before | Issue #34, reworked |
+|---|---|---|
+| Runs and rounds of questions | 4 runs, 2 rounds | 1 run, no questions |
+| Time per run | 7 to 11 minutes | 5 minutes |
+| Cost | about 20 AI credits in total | about 24 AI credits |
+| Criteria | 14 | 9 |
+| Length | about 1,050 words | about 740 words |
+
+It covers the same functionality as upstream #576. Unit tests are left out because the guardrails cover them, and app versions because BankID's API file does not state them. It adds BankID's message numbers, the Swedish texts, and which setting applies to an order.
+
+It is still not good enough for Gate 1:
+
+- One claim was wrong: that users would see no message for the new hint codes. They see BankID's general messages.
+- Two things were left open that a search in the code would have answered.
+- Three of the seven hint codes were missing.
+- What happens when the old setting is on for all orders and one order uses the new one was decided in a criterion, but not listed under *To confirm*.
+
+The agent made 7 lookups, against about 20 in the local trials with Sonnet. It did not open the BankID document, and did not search for duplicates, so it missed that issue #30 is the same request. The skill already asks for both, so more instructions are unlikely to help. Intake therefore runs with high reasoning effort from now on. The effect and the cost are not measured yet.
+
+**Exit:** issue #34, which replaces #30 and #11, is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
 
 ### Phase 3: Build and Gate 3
 
