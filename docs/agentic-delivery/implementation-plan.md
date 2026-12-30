@@ -708,7 +708,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) First real run of the design workflow, on issue #36. Results below
 - [ ] Public project board
 
-**Trials of the design workflow (2026-12-30).** Two local trials with Claude Sonnet: the requirement in issue #36, before it was approved, and a small invented one about missing hint codes. The rules of the save job were tested with 46 cases. The first run on GitHub was on issue #36, after its requirement was approved. It worked, but used 158 of 200 AI credits and 13 of 15 minutes. A run that reaches a limit is stopped without saving a design, so the limits are now 300 credits and 25 minutes. The limit per day is raised from 500 to 1,000 credits, which is room for three full runs.
+**Trials of the design workflow (2026-12-30).** Two local trials with Claude Sonnet: the requirement in issue #36, before it was approved, and a small invented one about missing hint codes. The rules of the save job were tested with 46 cases. The first run on GitHub was on issue #36, after its requirement was approved. It worked, but used 158 of 200 AI credits and 13 of 15 minutes. A run that reaches a limit is stopped without saving a design, so the limits are now 300 credits and 25 minutes. The limit per day is raised from 500 to 1,000 credits, which is room for three full runs. The second run, on issue #41, took 14 minutes and about 124 credits. In both runs, most of the time went to long thinking after small lookups, where the agent made the same decisions again. The skill now says to look up everything first and then decide once.
 
 | | Issue #36, high risk | Invented, medium risk |
 |---|---|---|

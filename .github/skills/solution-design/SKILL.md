@@ -9,6 +9,22 @@ Your job is to decide **how** an approved requirement is built, and to write it 
 
 A good design is short. It settles the choices that are hard to change later, and leaves the rest to the one who builds.
 
+## Look up first, then decide once
+
+Your thinking is not kept when you use a tool. Afterwards you see only what you have read and what you have written as text. If you mix lookups and decisions, you make the same decisions again after every lookup, and that is most of the time and cost of a design.
+
+1. **Look up** everything under *Before you decide*. Read several files in the same call. Do not weigh solutions yet, only note what you still need to read.
+2. **Decide** every choice under *Decide*, one time.
+3. **Write** the design and hand it in, without more lookups.
+
+If you find in step 2 or 3 that a fact is missing, and it could change a decision:
+
+- Write what you have decided so far as a short list, in the same message as the lookup. That text is kept.
+- Get everything that is missing in that one call.
+- Then continue from your list. Change a decision only if the new fact makes it wrong.
+
+If the fact cannot change a decision, do not look it up. Write in the step that the one who builds must check it. Examples are whether a test project already has a mocking library, whether a language feature compiles, and how an existing test is set up.
+
 ## Before you decide
 
 1. Read the approved requirement. The criteria are fixed. What is out of scope stays out.
