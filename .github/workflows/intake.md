@@ -111,12 +111,23 @@ safe-outputs:
               const missing = HEADINGS.filter(heading => !new RegExp(`^## ${heading}\\s*$`, 'm').test(requirement));
               if (missing.length > 0) throw new Error(`Missing headings: ${missing.join(', ')}`);
               if (!/\*\*AC1\*\*/.test(requirement)) throw new Error('There is no criterion AC1');
+              // The text and the labels must say the same thing.
+              for (const [name, level] of [['Risk', risk], ['Complexity', complexity]]) {
+                const written = requirement.match(new RegExp(`\\*\\*${name}:\\*\\*\\s*(low|medium|high)\\b`, 'i'));
+                if (!written || written[1].toLowerCase() !== level) throw new Error(`${name} in the text is not ${level}`);
+              }
 
               // Read the issue again. It may have changed since the workflow started.
               const issue = (await github.rest.issues.get({ ...context.repo, issue_number })).data;
               const labels = issue.labels.map(label => (typeof label === 'string' ? label : label.name));
               if (issue.state !== 'open' || labels.includes('gate/ready-approved') || labels.includes('gate/design-approved')) {
                 throw new Error('The issue is closed or approved, so its requirement is not changed');
+              }
+
+              // A risk level that is already set can be raised here, but never lowered.
+              const current = Math.max(-1, ...LEVELS.filter(level => labels.includes(`risk/${level}`)).map(level => LEVELS.indexOf(level)));
+              if (LEVELS.indexOf(risk) < current) {
+                throw new Error(`The issue has risk/${LEVELS[current]}, and only a maintainer may lower it to ${risk}`);
               }
 
               // Only the text between the markers is ever replaced. The original request stays as it was written.
@@ -134,18 +145,15 @@ safe-outputs:
               }
               await github.rest.issues.update({ ...context.repo, issue_number, body });
 
-              // A risk level that is already set can be raised here, but never lowered.
-              const current = LEVELS.filter(level => labels.includes(`risk/${level}`)).map(level => LEVELS.indexOf(level));
-              const riskLevel = LEVELS[Math.max(LEVELS.indexOf(risk), ...current)];
-              const wanted = [`risk/${riskLevel}`, `complexity/${complexity}`, 'gate/ready-proposed'];
+              // Add before removing, so that a failure in between never leaves the issue without a level.
+              const wanted = [`risk/${risk}`, `complexity/${complexity}`, 'gate/ready-proposed'];
+              await github.rest.issues.addLabels({ ...context.repo, issue_number, labels: wanted });
               for (const name of labels) {
                 if (/^(risk|complexity)\//.test(name) && !wanted.includes(name)) {
                   await github.rest.issues.removeLabel({ ...context.repo, issue_number, name });
                 }
               }
-              await github.rest.issues.addLabels({ ...context.repo, issue_number, labels: wanted });
-              if (riskLevel !== risk) core.notice(`Risk stays at ${riskLevel}, although ${risk} was proposed`);
-        - name: Tell people if it was not saved
+        - name: Tell people if the save was not completed
           if: failure() && steps.save.outcome == 'failure'
           uses: actions/github-script@v9.0.0
           with:
@@ -153,7 +161,7 @@ safe-outputs:
               await github.rest.issues.createComment({
                 ...context.repo,
                 issue_number: context.payload.issue.number,
-                body: `The proposed requirement was **not saved**. See the [workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) for the reason.`,
+                body: `**Saving the proposed requirement was not completed.** The text or the labels may already have changed, so check both. See the [workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) for the reason.`,
               });
 ---
 
@@ -171,7 +179,7 @@ Follow this skill:
 
 You cannot talk to anyone directly. Finish with **one** of these three:
 
-**1. The requirement is ready.** Call `save_requirement` with the whole requirement. Then call `add_comment` with a short list: what you assumed, what is left *To check* and which criteria that may change, and what a maintainer should look at most closely. Write at most 120 words and do not repeat the requirement. Say that you have **proposed** a requirement, since the saving happens after your comment.
+**1. The requirement is ready.** Call `save_requirement` with the whole requirement. The risk and complexity must be the same as in its *Assessment*. If the issue already has a `risk/` label, do not go below that level. If you think it is too high, say so in your comment. Then call `add_comment` with a short list: what you assumed, what is left *To check* and which criteria that may change, and what a maintainer should look at most closely. Write at most 120 words and do not repeat the requirement. Say that you have **proposed** a requirement, since the saving happens after your comment.
 
 **2. Something is missing.** Call `add_comment` with the heading `### Intake: questions, round 1` (or `round 2`) and your questions as a numbered list, and mention the author of the issue. End with: "A maintainer can write `/intake` again when these are answered." Do not save a half-finished requirement.
 

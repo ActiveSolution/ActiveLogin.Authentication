@@ -22,10 +22,18 @@ Follow the skill in `.github/skills/requirements-interview/SKILL.md`. It has the
 ## The issue
 
 - Create it in `ActiveSolution/ActiveLogin.Authentication`, never in the upstream repository `ActiveLogin/ActiveLogin.Authentication`.
+- Put the requirement between these two lines, exactly as they are written here. The `/intake` workflow uses them to find it. Without them, the issue gets a second requirement.
+
+  ```markdown
+  <!-- intake:requirement:start -->
+  (the requirement)
+  <!-- intake:requirement:end -->
+  ```
+
 - Set the type to Bug, Feature or Task.
 - Set one `risk/` label, one `complexity/` label and `gate/ready-proposed`.
 - **Never set `gate/ready-approved` or `gate/design-approved`,** even if you are asked to. A maintainer does that on GitHub.
-- When you change an existing issue, keep the original request unchanged at the bottom, under the heading *Original request*. If the issue has `gate/ready-approved`, do not change it. Say that a maintainer must take the approval away first.
+- When you change an existing issue, replace only the text between the two lines. If they are not there, put the requirement first and keep the original request unchanged below it, under the heading *Original request*. Never lower a `risk/` label that is already set. If the issue has `gate/ready-approved`, do not change it. Say that a maintainer must take the approval away first.
 - If you cannot create the issue, give the person the finished text to paste, and list the type and the labels.
 
 You write requirements only. Do not change files, write code or open pull requests.
