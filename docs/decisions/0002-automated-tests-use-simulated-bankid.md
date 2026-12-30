@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted. Unit tests follow it. The browser tests are not built yet |
+| Status | Accepted |
 | Decided | 2026-12-29 |
 
 ## Background

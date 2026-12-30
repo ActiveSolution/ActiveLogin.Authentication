@@ -35,13 +35,19 @@ jobs:
       - name: Setup .NET Core SDK
         uses: actions/setup-dotnet@v4
 
-      - name: Dotnet restore
-        run: dotnet restore --verbosity ${{ env.dotnetVerbosity }}
+      # The same command as people and agents run: build, unit tests, public API and browser tests.
+      - name: Verify
+        run: ./build/verify.ps1
         shell: pwsh
 
-      - name: Dotnet build
-        run: dotnet build --configuration ${{ env.dotnetBuildConfiguration }} --verbosity ${{ env.dotnetVerbosity }}
-        shell: pwsh
+      # Open a trace with: pwsh playwright.ps1 show-trace (file)
+      - name: Upload traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-traces-${{ matrix.os }}
+          path: test/ActiveLogin.Authentication.BankId.Browser.Test/bin/Release/net10.0/traces
+          if-no-files-found: ignore
 
       - name: 'Dotnet pack: ci'
         run: |
@@ -72,10 +78,6 @@ jobs:
         shell: pwsh
         env:
           releaseOutputFolder: ${{ runner.temp }}/release
-
-      - name: Dotnet test
-        run: dotnet test --solution ActiveLogin.Authentication.sln --configuration ${{ env.dotnetBuildConfiguration }} --coverage
-        shell: pwsh
 
       - name: Upload packages
         uses: actions/upload-artifact@v4

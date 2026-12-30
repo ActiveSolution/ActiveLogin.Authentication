@@ -10,6 +10,8 @@ on:
     paths:
       - .github/workflows/copilot-setup-steps.yml
       - global.json
+      - build/install-browser.ps1
+      - test/ActiveLogin.Authentication.BankId.Browser.Test/*.csproj
 
 permissions:
   contents: read
@@ -34,6 +36,10 @@ jobs:
       # Also downloads the released packages that build/verify.ps1 compares the public API with.
       - name: Restore packages
         run: dotnet restore ActiveLogin.Authentication.sln
+
+      - name: Install the browser for the browser tests
+        run: ./build/install-browser.ps1
+        shell: pwsh
 
       # build/verify.ps1 needs both.
       - name: Show versions

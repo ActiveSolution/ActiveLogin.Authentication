@@ -287,7 +287,7 @@ If the agent cannot meet a criterion, it says so in the table and stops. It must
 |---|---|---|---|
 | 1 | Build and tests on three operating systems | Deterministic | Yes |
 | 2 | Public API compatibility | Deterministic | Yes |
-| 3 | End-to-end login against simulated BankID | Deterministic | Yes |
+| 3 | End-to-end login, sign and payment against simulated BankID | Deterministic | Yes |
 | 4 | CodeQL, secret scanning, dependency review | Deterministic | Yes |
 | 5 | CodeScene Code Health | Deterministic | Yes, once tested in the fork (S2) |
 | 6 | Copilot code review | Agent | Comments must be resolved |
@@ -401,7 +401,7 @@ These issues enter at Gate 1 like all others.
 
 ## 7. How agents verify their own work
 
-One command, the same for people, agents and CI: `pwsh ./build/verify.ps1`. It runs levels 1 and 2 today; `-Level 1` skips the API check.
+One command, the same for people, agents and CI: `pwsh ./build/verify.ps1`. It runs levels 1 to 3 today. `-Level 1` and `-Level 2` stop earlier and are for use while working.
 
 Package validation is set in `src/Directory.Build.props`, so it also runs every time the `Build` workflow packs, and the required `Build` checks fail on a break (D-13). An intended break is accepted by committing a `CompatibilitySuppressions.xml`. That file is high risk (8.2), because it silences the check. After each release, raise `PackageValidationBaselineVersion`.
 
@@ -409,13 +409,13 @@ Package validation is set in `src/Directory.Build.props`, so it also runs every 
 |---|---|---|---|
 | 1 | It compiles and unit tests pass | `dotnet build`, `dotnet test` | In `verify.ps1` |
 | 2 | No unintended API break | .NET package validation against the last release | In `verify.ps1` and `Build`. All seven packages pass against 13.0.0; PR #14 fails, although all its unit tests pass |
-| 3 | Login, sign and payment work in a browser | Playwright with simulated BankID | Login verified by hand; tests to be written |
+| 3 | Login, sign and payment work in a browser | Playwright with simulated BankID | In `verify.ps1` and `Build`. 19 tests: success on same and other device, cancel, failed order and error at start for each flow, plus QR code, retry and Swedish text |
 | 4 | Code Health did not drop | CodeScene | To be set up |
 | 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | To be built |
 
 **What agents cannot verify:** switching to the BankID app on real phones, and behaviour of the live BankID service. Changes in those areas get the label `needs-device-check` and a checklist for a person. Once a release runs on the demo site (section 6.6), that is a good place for a person to repeat the check on real phones.
 
-The cloud agent also needs a working environment: `copilot-setup-steps.yml` installs the .NET SDK from `global.json` and restores packages. Playwright browsers are added together with the Playwright project. If a setup step fails, GitHub starts the agent anyway, so the file also runs as a check on PRs that change it. Copilot's built-in browser tool can reach `localhost`, which fits the simulated flow.
+The cloud agent also needs a working environment: `copilot-setup-steps.yml` installs the .NET SDK from `global.json`, restores packages and installs the browser for level 3. If a setup step fails, GitHub starts the agent anyway, so the file also runs as a check on PRs that change it. Copilot's built-in browser tool can reach `localhost`, which fits the simulated flow.
 
 ---
 
@@ -653,17 +653,17 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) First decision records: two in `docs/decisions/` (from D-13 and D-21), with an index and a template. Only decisions about the library go there. Decisions about the process stay in section 10 (D-27)
 - [x] (2026-12-30) Correct the .NET version in `README.md`
 - [x] (2026-12-29) `build/verify.ps1` with levels 1 and 2; package validation for all seven packages. Levels 1 and 2 take about a minute
-- [ ] Let the `Build` workflow call `verify.ps1` when level 3 exists. Until then it runs the same steps itself
+- [x] (2026-12-30) The `Build` workflow calls `verify.ps1` instead of running the same steps itself. The names of the required checks are unchanged. The old test step measured code coverage, but nothing used the result, so that is gone
 - [ ] Before the move to upstream: turn macOS on again in `build.yml`, and add both macOS jobs back to the required checks in `main: always` (D-26)
-- [ ] Playwright project covering login, sign and payment, including cancel and error
+- [x] (2026-12-30) Playwright project covering login, sign and payment, including cancel and error. It is level 3 in `verify.ps1`, which is now the default level and takes about two minutes. New dependency, in the tests only: `Microsoft.Playwright`. The project is in the solution, so the tests show up in editors, and they download the browser themselves. `-p:SkipBrowserTests=true` leaves them out, which `verify.ps1` uses for its unit test step. Checked by planting six faults in a copy: the 14 tests expected to fail did, and the other five passed
 - [x] (2026-12-30) New `copilot-setup-steps.yml` (the old one was removed in PR #15) and a dev container with .NET 10. `verify.ps1` passes at level 2 in a clean Linux container
-- [ ] Let a cloud agent run `verify.ps1` once the setup file is on `main`, since GitHub only uses the version there. This is the first exit criterion
+- [x] (2026-12-30, PR #21) Let a cloud agent run `verify.ps1` from a clean start. It passed at level 2 on the first try, with nothing to install or work around. The task did not name the command: the agent found it in `AGENTS.md`, and read the guardrails and engineering guidelines too. The whole session took about 3 minutes
 - [ ] When Phase 2 starts: decide whether the cloud agent needs the gh-aw tool, which the old setup file installed
 - [ ] Add TypeScript to CodeQL, and make CodeQL a required check. Consider GitHub's built-in default setup instead of the workflow file: it needs no file and also covers TypeScript and the workflows themselves. Set up CodeScene
 - [x] (2026-12-29) Copilot approvals turned on, limited to `docs/articles/**`. The limit was confirmed with PR #17 (S7)
 - [ ] Start the sampling log for changes that Copilot approved
 
-**Exit:** a cloud agent session can run `verify.ps1` successfully from a clean start. Package validation fails on PR #14.
+**Exit:** a cloud agent session can run `verify.ps1` successfully from a clean start (met 2026-12-30). Package validation fails on PR #14 (met 2026-12-29).
 
 ### Phase 2: Intake and Gates 1 and 2
 

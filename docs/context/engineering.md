@@ -36,6 +36,7 @@ dotnet test --project test/ActiveLogin.Authentication.BankId.Core.Test/ActiveLog
 - A change to a shared part of the flows is tested for login, signing and payment.
 - Tests never call BankID or any other network address. Use the simulated client or a mocked `HttpMessageHandler`.
 - Use made-up data only. See [guardrails](guardrails.md#1-personal-data-and-secrets).
+- If a test fails only sometimes, find out why. Do not add a wait or a retry to hide it.
 
 **Good examples to follow**
 
@@ -45,9 +46,24 @@ dotnet test --project test/ActiveLogin.Authentication.BankId.Core.Test/ActiveLog
 | What is sent to BankID and how answers are read | [`BankIdAppApiClient_Tests`](../../test/ActiveLogin.Authentication.BankId.Api.Test/BankIdAppApiClient_Tests.cs) |
 | Many combinations of device and browser | [`BankIdLauncher_Tests`](../../test/ActiveLogin.Authentication.BankId.Core.Test/BankIdLauncher_Tests.cs) |
 | Pages and calls in a test server | [`BankId_UiAuth_Tests`](../../test/ActiveLogin.Authentication.BankId.AspNetCore.Test/BankId_UiAuth_Tests.cs) |
+| A whole flow in a browser | [`Flow_Tests`](../../test/ActiveLogin.Authentication.BankId.Browser.Test/Flow_Tests.cs) |
 | Unreadable cookies | [`BankIdDeviceDataCookieRecovery_Tests`](../../test/ActiveLogin.Authentication.BankId.AspNetCore.Test/UserContext/Device/Resolvers/BankIdDeviceDataCookieRecovery_Tests.cs) |
 
-The browser client has no automated tests yet. If you change it, run the sample and go through a login, a cancelled login and an error, and describe what you saw in the pull request.
+**Browser tests**
+
+They run the MVC sample with simulated BankID in headless Chromium, and are the only tests of the browser client. `verify.ps1` runs them at level 3. You can also run them from the test explorer in your editor, or alone:
+
+```console
+dotnet test --project test/ActiveLogin.Authentication.BankId.Browser.Test/ActiveLogin.Authentication.BankId.Browser.Test.csproj
+```
+
+The first run downloads the browser. On Linux, first run `pwsh ./build/install-browser.ps1` once, since the browser also needs system packages. To leave these tests out when you run the whole solution, add `-p:SkipBrowserTests=true`.
+
+- Put what must work in every flow in `Flow_Tests`. It runs for login, signing and payment.
+- `OrderScript` decides what BankID answers. Each test has its own server.
+- They take longer than unit tests. Use them for what needs a browser, and unit tests for the rest.
+- A failed test saves a trace with screenshots and network calls in `traces`, next to the built test project. The `Build` workflow uploads it.
+- They do not cover opening the BankID app, returning from it on a phone, or browsers other than Chromium. If you change that code, say in the pull request that a person has to check it.
 
 ## Documentation
 

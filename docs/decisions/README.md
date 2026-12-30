@@ -5,7 +5,7 @@ A decision record explains an important choice about the library: what we decide
 | Record | Status |
 |---|---|
 | [0001 Every build checks the public API](0001-every-build-checks-the-public-api.md) | Accepted |
-| [0002 Automated tests use simulated BankID only](0002-automated-tests-use-simulated-bankid.md) | Accepted, browser tests not built |
+| [0002 Automated tests use simulated BankID only](0002-automated-tests-use-simulated-bankid.md) | Accepted |
 
 ## When to write one
 
