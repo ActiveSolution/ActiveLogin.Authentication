@@ -1,0 +1,42 @@
+name: Copilot Setup Steps
+
+# Prepares the machine before Copilot cloud agent starts to work. Copilot code review uses it too.
+# GitHub finds it by the file name and the job name, and only uses the version on the default branch.
+# If a step fails, the agent starts anyway with what is there. That is why this also runs as a check
+# on pull requests that change what it depends on.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+      - global.json
+
+permissions:
+  contents: read
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK from global.json
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Also downloads the released packages that build/verify.ps1 compares the public API with.
+      - name: Restore packages
+        run: dotnet restore ActiveLogin.Authentication.sln
+
+      # build/verify.ps1 needs both.
+      - name: Show versions
+        run: |
+          dotnet --version
+          pwsh --version

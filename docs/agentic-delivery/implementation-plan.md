@@ -409,7 +409,7 @@ Package validation is set in `src/Directory.Build.props`, so it also runs every 
 
 **What agents cannot verify:** switching to the BankID app on real phones, and behaviour of the live BankID service. Changes in those areas get the label `needs-device-check` and a checklist for a person. Once a release runs on the demo site (section 6.6), that is a good place for a person to repeat the check on real phones.
 
-The cloud agent also needs a working environment: `copilot-setup-steps.yml` must install the .NET version from `global.json`, restore packages and install Playwright browsers. Copilot's built-in browser tool can reach `localhost`, which fits the simulated flow.
+The cloud agent also needs a working environment: `copilot-setup-steps.yml` installs the .NET SDK from `global.json` and restores packages. Playwright browsers are added together with the Playwright project. If a setup step fails, GitHub starts the agent anyway, so the file also runs as a check on PRs that change it. Copilot's built-in browser tool can reach `localhost`, which fits the simulated flow.
 
 ---
 
@@ -649,7 +649,9 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Let the `Build` workflow call `verify.ps1` when level 3 exists. Until then it runs the same steps itself
 - [ ] Before the move to upstream: turn macOS on again in `build.yml`, and add both macOS jobs back to the required checks in `main: always` (D-26)
 - [ ] Playwright project covering login, sign and payment, including cancel and error
-- [ ] Fix `copilot-setup-steps.yml` and the dev container
+- [x] (2026-12-30) New `copilot-setup-steps.yml` (the old one was removed in PR #15) and a dev container with .NET 10. `verify.ps1` passes at level 2 in a clean Linux container
+- [ ] Let a cloud agent run `verify.ps1` once the setup file is on `main`, since GitHub only uses the version there. This is the first exit criterion
+- [ ] When Phase 2 starts: decide whether the cloud agent needs the gh-aw tool, which the old setup file installed
 - [ ] Add TypeScript to CodeQL, and make CodeQL a required check. Consider GitHub's built-in default setup instead of the workflow file: it needs no file and also covers TypeScript and the workflows themselves. Set up CodeScene
 - [x] (2026-12-29) Copilot approvals turned on, limited to `docs/articles/**`. The limit was confirmed with PR #17 (S7)
 - [ ] Start the sampling log for changes that Copilot approved
