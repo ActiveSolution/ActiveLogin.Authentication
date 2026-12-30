@@ -257,6 +257,14 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 
 Losing Gate 1 also removes Gate 2, because the design was made for the old requirement. Only comments written by the gate guard itself count as records.
 
+**The gate guard comes in Phase 5** (moved from Phase 2 on 2026-12-30 by the project owner). While one person approves everything, it would mostly check that person's own approvals. Until it exists:
+
+- the labels are the only record of an approval. GitHub lets people with triage access or more set them, and the issue shows who did,
+- nothing removes an approval when the text changes or an approved design is deleted or replaced. Before work starts and before merging, the maintainer checks the issue's edit history and the approved design's edit history (for a comment) or commit history (for a merged decision record), confirms that the design has not been deleted or replaced, and removes the relevant approval label if the approved text has changed or the design has been deleted or replaced,
+- if a requirement loses its approval, the maintainer also takes away the approval of the design.
+
+The gate guard is built earlier if a second person starts to approve, or if the move to upstream comes first.
+
 ### 6.2 Design and Gate 2
 
 A design agent starts when Gate 1 passes. It reads the context and proposes an approach: affected packages, public API changes shown as signatures, alternatives, test plan with each criterion mapped to a test, and documentation impact. It checks the proposal against the guardrails and existing decision records.
@@ -304,7 +312,7 @@ If the agent cannot meet a criterion, it says so in the table and stops. It must
 
 **Policy check.** One custom script, run as a required check. It reads the policy file **from `main`, never from the PR**, and verifies:
 
-- the PR links to an issue with the gates approved that this kind of PR needs (table below). It compares the fingerprints with the current requirement and design itself, and does not rely on the labels alone,
+- the PR links to an issue with the gates approved that this kind of PR needs (table below). It compares the fingerprints with the current requirement and design itself, and does not rely on the labels alone. The fingerprints come with the gate guard in Phase 5, so until then it reads the labels only (6.1),
 - the risk level from the changed files, and the right number of approvals for it,
 - that the acceptance verdict passes **and belongs to the current version**: the verdict states the commit it reviewed and the version of the approved requirement, and both must match the PR's latest commit and the issue as approved. A verdict on an earlier version counts as missing,
 - that agent approval is only counted where the policy allows it.
@@ -522,7 +530,7 @@ A person opens a PR against the policy file and the maintainer team approves it.
 | Threat | Protection |
 |---|---|
 | Instructions hidden in an issue or comment by an outsider | gh-aw ignores content from non-members on public repos by default. **Intake is the exception**, because it must read outsiders. It therefore gets no secrets and no web access (a step of ours fetches BankID's API file for it), can only read, and may ask for three things: one comment, the label `needs-human`, and saving a requirement. A small job of our own does the saving. It never touches the original request or an approved issue, and can only set risk, complexity and `gate/ready-proposed` (D-30). |
-| Requirement or design changed after approval | Approvals are tied to a fingerprint of the text; gate guard removes them on edit, and the policy check compares again (6.1, 6.4) |
+| Requirement or design changed after approval | Approvals are tied to a fingerprint of the text; gate guard removes them on edit, and the policy check compares again (6.1, 6.4). **Not in place until Phase 5.** Until then a maintainer checks the edit history |
 | Agent changes its own rules | Context, workflow and policy files are high risk and need the maintainer team |
 | Agent changes a workflow to read secrets | The repo holds no secrets. When Phase 3 needs one, it goes in an environment limited to `main`, so a PR branch cannot reach it (9.2). |
 | Agent approves its own work | Actions may not approve PRs; Copilot approvals limited to `docs/articles/**`; policy check reads policy from `main` |
@@ -690,7 +698,6 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) Run intake with high reasoning effort, on issue #36, which is a new copy of the same request. Results below
 - [ ] Correct two criteria on issue #36, decide on Gate 1, and close issue #30 as a duplicate
 - [ ] Try intake on a new and less complete request, to see that it asks when it should
-- [ ] Gate guard workflow
 - [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
 - [ ] Design workflow and decision record template
 - [ ] Public project board
@@ -747,7 +754,7 @@ The agent made 7 lookups, against about 20 in the local trials with Sonnet. It d
 - **Still wrong:** one criterion includes a change to `docs/context/`, which the guardrails say must be a change of its own. Another promises that orders in progress survive an upgrade, which makes the change harder than it needs to be.
 - **Not a fair comparison:** the agent also read issue #30 and followed the decisions there. That is what it should do, but it means that some of the improvement does not come from the higher effort.
 
-**Exit:** issue #36, which replaces #34, #30 and #11, is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
+**Exit:** issue #36, which replaces #34, #30 and #11, is taken through intake and reaches at least the coverage of upstream #576.
 
 ### Phase 3: Build and Gate 3
 
@@ -757,7 +764,7 @@ The agent made 7 lookups, against about 20 in the local trials with Sonnet. It d
 - [ ] Acceptance reviewer workflow
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
-**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an edited design, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when it only has a design comment.
+**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when it only has a design comment.
 
 ### Phase 4: Release and Gate 4
 
@@ -769,6 +776,7 @@ The agent made 7 lookups, against about 20 in the local trials with Sonnet. It d
 
 ### Phase 5: Learn and earn autonomy
 
+- [ ] Gate guard workflow, and the comparison of fingerprints in the policy check (6.1, 6.4). Moved here from Phase 2 on 2026-12-30 by the project owner. Build it earlier if a second person starts to approve, or if the move to upstream comes first
 - [ ] Context gardener, BankID watch, nightly failure analysis
 - [ ] Demo site, step 1: checks from outside. Needs no access, so it can be moved to an earlier phase
 - [ ] Demo site, step 2: fixed telemetry queries and analysis, after Q8 and S8
@@ -780,7 +788,7 @@ The agent made 7 lookups, against about 20 in the local trials with Sonnet. It d
 - [ ] First review of autonomy levels, based on recorded verdicts
 - [ ] Close this plan (D-27): write `docs/process.md`, a short description of how we work with the reasons for the decisions still in force. Mark this plan as finished, and point `AGENTS.md` and `docs/decisions/README.md` to the new document
 
-**Exit:** four weekly reports with real data, one documented decision on whether to raise a level, and one issue that started from a demo site signal (a planned test counts) and reached Gate 1 without personal data in it.
+**Exit:** four weekly reports with real data, one documented decision on whether to raise a level, and one issue that started from a demo site signal (a planned test counts) and reached Gate 1 without personal data in it. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited. An edited design blocks a PR that was green before.
 
 ### The showcase story
 
