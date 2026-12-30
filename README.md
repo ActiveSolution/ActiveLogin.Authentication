@@ -22,7 +22,7 @@ Active Login is not a product created by BankID. It is an unofficial project tha
 - :phone::id: Supports BankID Phone Auth (API)
 - :phone::pencil: Supports BankID Phone Sign (API)
 - :relaxed: Supports BankID Verify digital ID card (API)
-- :penguin: Cross platform: Targets .NET Standard 2.0 and .NET 8
+- :penguin: Cross platform: Targets .NET Standard 2.0 and .NET 10
 - :six: Built on V6.0 (the latest) BankID JSON API
 - :checkered_flag: Supports BankID animated QR code (Secure start)
 - :cloud: Designed with Microsoft Azure in mind (KeyVault, Monitor, Application Insights, AD B2C etc.)
@@ -165,10 +165,10 @@ For commercial / business related questions, see the [FAQ at ActiveLogin.net](ht
 
 The API-wrapper (ActiveLogin.Authentication.BankId.Api) target .NET Standard 2.0, so it can be used from .NET >= 5.0, .NET Core >= 2.0 and .NET Framework >= 4.6.1, [see full reference here](https://docs.microsoft.com/en-us/dotnet/standard/net-standard#net-implementation-support). The package that target .NET Standard is strong named as it can be used from .NET Framework where strong naming can be relevant.
 
-The authentication module (*.AspNetCore), depend on ASP.NET 8 and therefore requires .NET 8.
-The core module (*.Core), and related packages, depend on and requires .NET 8.
+The authentication module (*.AspNetCore), depend on ASP.NET Core 10 and therefore requires .NET 10.
+The core module (*.Core), and related packages, depend on and requires .NET 10.
 
-Our samples target .NET 8 and follow the conventions used there.
+Our samples target .NET 10 and follow the conventions used there.
 
 
 ### How do I build the solution locally?
