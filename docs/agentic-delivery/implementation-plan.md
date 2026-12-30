@@ -208,7 +208,7 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 | | Low | Medium | High |
 |---|---|---|---|
 | **1 Ready** | Maintainer confirms need and approach in one step | Maintainer confirms | Maintainer confirms; security considerations written down |
-| **2 Design** | Covered by gate 1 (short approach note) | Maintainer approves a design comment on the issue | Changes in `src/`: decision record in its own PR, approved by a maintainer. Otherwise: as for medium risk (6.2) |
+| **2 Design** | Covered by gate 1 (short approach note) | Maintainer approves a design comment on the issue | As for medium risk. For changes in `src/`, the build PR also adds the design as a decision record (6.2) |
 | **3 Pull request** | 1 approval; reviewer looks at test evidence. For `docs/articles/**` only, the approval may be Copilot's (section 8) | 1 approval; reviewer looks at evidence and the main code | 2 approvals, one from the maintainer team; full code review; device check if relevant |
 | **4 Release** | Person | Person | Person, with a security note in the release |
 
@@ -252,15 +252,14 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 | Gate | What is fingerprinted | The approval is removed when |
 |---|---|---|
 | 1 Ready | The issue text, including the short approach note for low risk | The issue text changes |
-| 2 Design, medium risk, or high risk outside `src/` | The design comment | That comment is edited or deleted, or another comment replaces it |
-| 2 Design, high risk in `src/` | The merged decision record | A later PR changes or replaces the record |
+| 2 Design, medium and high risk | The design comment | That comment is edited or deleted, or another comment replaces it |
 
 Losing Gate 1 also removes Gate 2, because the design was made for the old requirement. Only comments written by the gate guard itself count as records.
 
 **The gate guard comes in Phase 5** (moved from Phase 2 on 2026-12-30 by the project owner). While one person approves everything, it would mostly check that person's own approvals. Until it exists:
 
 - the labels are the only record of an approval. GitHub lets people with triage access or more set them, and the issue shows who did,
-- nothing removes an approval when the text changes or an approved design is deleted or replaced. Before work starts and before merging, the maintainer checks the issue's edit history and the approved design's edit history (for a comment) or commit history (for a merged decision record), confirms that the design has not been deleted or replaced, and removes the relevant approval label if the approved text has changed or the design has been deleted or replaced,
+- nothing removes an approval when the text changes or an approved design is deleted or replaced. Before work starts and before merging, the maintainer checks the edit history of the issue and of the approved design comment, confirms that the design has not been deleted or replaced, and removes the relevant approval label if the approved text has changed or the design has been deleted or replaced,
 - if a requirement loses its approval, the maintainer also takes away the approval of the design.
 
 The gate guard is built earlier if a second person starts to approve, or if the move to upstream comes first.
@@ -271,12 +270,14 @@ A design agent starts when a maintainer sets `gate/ready-approved`, or writes `/
 
 The agent only writes the text. Our own job saves it, and first checks that the requirement is still approved and unchanged, that every heading is there, and that every criterion has a test. It can set `gate/design-proposed`, but never `gate/design-approved`.
 
-Low risk skips this, since the approach note was approved at Gate 1. Medium risk is approved with `gate/design-approved`, which applies to that version of the design comment only (6.1). High risk depends on what the change touches:
+Low risk skips this, since the approach note was approved at Gate 1. Medium and high risk work the same way: the design is a comment on the issue, and a maintainer approves it with `gate/design-approved`, which applies to that version of the comment only (6.1). Everything about the decision is then in one place.
 
-- **Something in `src/`, which is what users of the packages receive:** approved by merging a decision record PR, which gives line-by-line comments and a permanent record. That PR may change only `docs/decisions/**`. The agent puts the record on the branch `decision/issue-N` and links to it from the issue, and a person opens the PR, because workflows may not open PRs in this repo. When it is merged, the gate guard sets `gate/design-approved` on the issue. Until the gate guard exists, the maintainer sets it.
-- **Nothing in `src/`,** such as workflows, policy, agent instructions and build scripts: approved with a design comment, as for medium risk. A lasting decision is also added to the decision log (section 10, later `docs/process.md`) in the PR that makes the change. Gate 3 keeps all its rules for high risk.
+High risk keeps all its rules at Gate 3, and also leaves a lasting record. Where depends on what the change touches (D-34):
 
-The line is drawn by path so that a script can check it (6.4). A change that touches both needs the decision record.
+- **Something in `src/`, which is what users of the packages receive:** the PR that builds the change also adds the approved design to `docs/decisions/`, unchanged. If the change is built in several PRs, the first one adds it. If the issue is split, the sub-issues share the design and the record of the parent issue. If the design turns out to be wrong during the build, it goes back to Gate 2 and is not corrected in the record only. If the record is already on `main`, the new version gets a new record that replaces it.
+- **Nothing in `src/`,** such as workflows, policy, agent instructions and build scripts: no decision record. A lasting decision is added to the decision log (section 10, later `docs/process.md`) in the PR that makes the change.
+
+The line is drawn by path so that a script can check it (6.4). A change that touches both needs the decision record. Until the gate guard and its fingerprints exist, the reviewers at Gate 3 compare the record with the approved comment.
 
 ### 6.3 Build
 
@@ -323,9 +324,9 @@ The workflow and script must also come from `main` (a `pull_request_target` trig
 
 | Kind of PR | Gates that must be approved first | Approval of the PR |
 |---|---|---|
-| Decision record: changes **only** `docs/decisions/**` | Gate 1. Merging it *is* Gate 2 | One maintainer, never an agent. No acceptance verdict, since nothing is built yet |
+| Decision record on its own, for a decision that comes with no code: changes **only** `docs/decisions/**` | Gate 1. Merging it *is* Gate 2 | One maintainer, never an agent. No acceptance verdict, since nothing is built |
 | Low risk | Gate 1, which covers the design | As in 5.3 |
-| High risk that changes `src/` | Gates 1 and 2, where Gate 2 is a merged decision record. A design comment is not enough | As in 5.3 |
+| High risk that changes `src/` | Gates 1 and 2. A decision record that links to the issue, or to its parent issue, must also be in the PR or already on `main` | As in 5.3 |
 | All others | Gates 1 and 2 | As in 5.3 |
 
 **When the policy check runs again.** An old green result must never survive a change in what it was based on. Every event below sets the result to *pending* on the latest commit of each affected PR, which blocks merging, and then runs the check again:
@@ -335,7 +336,6 @@ The workflow and script must also come from `main` (a `pull_request_target` trig
 | New push, a review given or dismissed, or the PR edited, for example to link another issue | Pull request events |
 | Gate or risk label changed, or the issue edited | Issue events; finds the open PRs linked to the issue |
 | Design comment edited or deleted | Issue comment events; same lookup |
-| Decision record changed | Push to `main`; the open PRs whose issues it belongs to |
 | Acceptance review finished | When that workflow completes |
 | Policy file changed on `main` | Push to `main`; all open PRs |
 | `AUTONOMY_FREEZE` changed | GitHub sends no event for variables. The workflow that sets it therefore also starts the check for all open PRs. Someone who changes it by hand starts the check by hand, and a scheduled run catches it if they forget |
@@ -623,7 +623,8 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-30 | A maintainer starts intake with `/intake`. Our own job saves the requirement instead of gh-aw's built-in issue update | Decided (2026-12-30) by the project owner, by merging PR #32 | Intake reads text from anyone, so it must not be able to open a gate. The built-in update has no limit on which labels the agent can add, so it could set `gate/ready-approved`. Labels set by a workflow do not start other workflows, so the gate guard would not notice | *Start on every new issue:* no waiting, but anyone can spend credits. *Built-in update:* no code of our own, but a hole in Gate 1. *Requirement as a comment:* no such risk, but goes against D-08 | gh-aw can limit labels in issue updates, or waiting for a maintainer slows intake down |
 | D-31 | Intake assumes what it reasonably can instead of asking, and keeps requirements short | Decided (2026-12-30) by the project owner, after a review of the first runs on issue #30 | A maintainer reads every requirement at Gate 1 anyway, so rejecting an assumption costs a minute, while a question stops the work. A short text is read, a long one is skimmed | *Ask about every open point:* fewer surprises at Gate 1, but five questions and three runs for one issue. *Assume without listing it:* faster, but hides choices from the maintainer | Assumptions are often rejected at Gate 1, or wrong ones are found later |
 | D-32 | Intake uses Claude Sonnet with high reasoning effort, and a limit of 200 AI credits per run | Decided (2026-12-30) by the project owner, after ten local trials on the request in issue #30. High effort was added the same day, after the run on issue #34 | Everything after Gate 1 builds on the requirement, so a weak one costs more than the run. Seven of eight trials with Claude Haiku had serious faults, and neither of the two with Sonnet. The workflow names `sonnet` without a version, so it follows the newest one in our Copilot plan. Without a set effort, the agent looked up too little and wrote a wrong claim. The safety check keeps its small model | *Let GitHub choose:* about a tenth of the cost, but it picks the cheapest model. *GitHub's balanced or robust level:* may choose a good model, but not the same one each time, and we have not tried it | Measured cost is much higher than estimated, or a cheaper model passes the same trials |
-| D-33 | The design workflow starts when a maintainer approves the requirement, or with `/design`. For high risk in `src/`, the workflow puts the decision record on a branch, and a person opens the PR. It uses the same model and limits as intake (D-32) | Proposed (2026-12-30) | Gate 1 is already a person's decision, so nobody needs to ask for the next step. Low risk is skipped and only maintainers can start it, which limits the cost. Workflows may not open PRs in this repo, which also stops them from approving any, and a PR opened by a person starts the build | *Only `/design`:* one more thing to remember for every issue. *gh-aw's built-in pull request:* it is blocked here, and would create an extra public issue each time. *Let workflows open PRs:* the same setting also lets them approve PRs. *The whole record as a comment:* a person would have to copy it | Runs that nobody needed, or designs that are often sent back |
+| D-33 | The design workflow starts when a maintainer approves the requirement, or with `/design`. For high risk in `src/`, the workflow puts the decision record on a branch, and a person opens the PR. It uses the same model and limits as intake (D-32) | Proposed (2026-12-30). The part about high risk is replaced by D-34 | Gate 1 is already a person's decision, so nobody needs to ask for the next step. Low risk is skipped and only maintainers can start it, which limits the cost. Workflows may not open PRs in this repo, which also stops them from approving any, and a PR opened by a person starts the build | *Only `/design`:* one more thing to remember for every issue. *gh-aw's built-in pull request:* it is blocked here, and would create an extra public issue each time. *Let workflows open PRs:* the same setting also lets them approve PRs. *The whole record as a comment:* a person would have to copy it | Runs that nobody needed, or designs that are often sent back |
+| D-34 | Every design is approved in a comment on the issue, also for high risk in `src/`. The PR that builds it adds the approved design as a decision record. Replaces the part of D-33 about high risk | Decided (2026-12-30) by the project owner | A maintainer had to find a branch, open a PR, merge it and set a label for one decision, and the discussion was split between the issue and the PR. Now it is one label in one place. The record reaches `main` together with the code it describes, and the workflow no longer needs write access to the code | *Keep D-33:* gives comments line by line, and an approved text that is harder to change, but takes four steps. *Let a GitHub App open the PR, and set the label when it is merged:* fewer steps, but one more identity to manage, and the discussion is still split | Several maintainers review designs in detail and miss comments line by line, or records often differ from the approved design |
 
 ---
 
@@ -703,6 +704,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Try intake on a new and less complete request, to see that it asks when it should
 - [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
 - [x] (2026-12-30) Design workflow, `solution-design` skill and decision record template (D-33). Tried locally, not yet on GitHub
+- [x] (2026-12-30) High-risk designs are approved on the issue, like medium risk (D-34)
 - [ ] First real run of the design workflow, when an issue has passed Gate 1
 - [ ] Public project board
 
@@ -773,13 +775,13 @@ The agent made 7 lookups, against about 20 in the local trials with Sonnet. It d
 
 ### Phase 3: Build and Gate 3
 
-- [ ] Implementer agent profile and PR template with evidence table
+- [ ] Implementer agent profile and PR template with evidence table. For high risk in `src/`, the profile says how to add the approved design as a decision record (6.2)
 - [ ] Assignment to Copilot when Gate 2 passes, with the model chosen from the complexity label (S5). First create the token as described in 9.2, or use the machine account, and answer S6
 - [ ] Upload code coverage from the `Build` workflow to Code Quality, for the metrics (9.4) and the criteria in 8.3. Decide whether a drop should block a PR. That rule does not wait for the upload, so the job that uploads must be required too
 - [ ] Acceptance reviewer workflow
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
-**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when it only has a design comment.
+**Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when there is no decision record for its issue or parent issue.
 
 ### Phase 4: Release and Gate 4
 
@@ -824,7 +826,7 @@ Facial recognition step-up is the pilot because we have a "before". The same fea
 | Q7 | Should public contributors use the same process? | Yes for gates 1, 3 and 4; they may write code themselves | Phase 2 |
 | Q8 | Do the demo site's owners agree to this use, to read access to telemetry, and to upgrades after each release? | Ask early; step 1 needs no access | Phase 5, steps 2 and 3 |
 | Q9 | Which BankID environment does the demo site use, and what does its telemetry contain? | Confirm with the owners; use totals only whatever the answer | Phase 5, step 2 |
-| Q10 | Which identity opens the PRs that workflow agents create: decision records (6.2), release notes (6.5) and rule proposals (section 4)? The built-in workflow token may not open PRs. | The machine account (D-12) or a small GitHub App. Do not turn the setting back on, since it would also let workflows approve PRs | Phase 2 |
+| Q10 | Which identity opens the PRs that workflow agents create: release notes (6.5) and rule proposals (section 4)? The built-in workflow token may not open PRs. | The machine account (D-12) or a small GitHub App. Do not turn the setting back on, since it would also let workflows approve PRs | Phase 4 |
 | Q11 | Which rules apply to PRs without an issue: dependency updates, release notes and rule proposals? As written, the policy check would block them. | Give each its own row in the table in 6.4. They need no gates 1 and 2, but always a person's approval | Phase 3 |
 | Q12 | What does Code Quality cost for this repo? | **Answered 2026-12-30:** nothing per person. GitHub states USD 0 per committer for public repos. AI findings are billed by use, so they stay off. The suggested fixes on PRs are billed by use as well, about one US cent each in our test, and we found no setting that turns off only those | - |
 

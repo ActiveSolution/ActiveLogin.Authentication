@@ -42,6 +42,8 @@ Use exactly these headings, the same as in `docs/decisions/template.md`. The fir
 - **`### Steps`:** a numbered list in the order to build. Each step can be reviewed on its own, leaves the build green, and names its criteria. For complexity high, each step must be small enough to be its own issue.
 - **`### Tests`:** a table with one row for **every** criterion: `| AC1 | what the test does and checks, and in which test project |`. If only a person can check it, say so and how.
 
+A design for a high-risk change in `src/` is copied unchanged into `docs/decisions/` when it is built. It must therefore make sense without the comments on the issue. Adding the record is part of the build, so do not list it as a step.
+
 Aim for one to two pages. A change that touches login, signing and payment may need three. Use full links that start with `https://`, since relative links do not work in an issue. Write in English. No personal data, tokens or real personal identity numbers in examples.
 
 ## Before you finish
