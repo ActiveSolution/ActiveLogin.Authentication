@@ -91,6 +91,7 @@ Measured on 2026-12-29.
 | Line coverage by each project's own tests | Api 79 %, UAParser 88 %, AspNetCore 63 %, Core 32 %, AzureKeyVault 31 % | Core is also exercised by the AspNetCore tests (49 %) |
 | Projects with no test project | AzureMonitor, QRCoder | |
 | Cost of one triage run | about 17 AI credits, roughly USD 0.17 | One observation |
+| Cost of one intake run | 4 to 7 AI credits, roughly USD 0.04 to 0.07, including the safety check. With Claude Sonnet (D-32), an estimated 40 to 110 | Four runs on issue #30 with Claude Haiku. The Sonnet figure is not measured yet |
 
 ### 2.3 Strengths to build on
 
@@ -229,22 +230,21 @@ Most of `src/` in a login library is sensitive. We should expect many high-risk 
 - *Asynchronous:* the stakeholder fills in an issue form. A maintainer writes `/intake` on the issue, and the intake agent writes the requirement or asks questions as a comment. When they are answered, the maintainer writes `/intake` again. Works for the public, but only a maintainer can start it, which decides what gets worked on and keeps outsiders from spending our credits (D-30).
 - *Interactive:* an `intake` custom agent in Copilot interviews the stakeholder and creates the issue. Best for our own people.
 
-**Rules for the agent.** At most three questions per round and two rounds, then it hands over to a maintainer. It never invents answers. It searches for duplicates and links affected code and docs.
+**Rules for the agent.** It assumes what it reasonably can and lists each choice under *To confirm*, where a maintainer can reject it at Gate 1 (D-31). It asks only when a wrong guess would change most of the requirement: at most three questions per round and two rounds, then it hands over to a maintainer. It checks facts about BankID in BankID's API file and searches for duplicates.
 
 **Result.** The agent rewrites the issue into this structure and keeps the original request at the bottom:
 
 ```markdown
 ## Need            who, what problem, why it matters
+## To confirm      choices the agent made and facts it could not check
 ## Acceptance criteria
-- [ ] AC1  Given ... when ... then ...
+- [ ] AC1  When ... then ...
 - [ ] AC2  ...
 ## Out of scope
-## Constraints     with links to the BankID documentation
-## Impact          packages, public API, docs, samples
 ## Assessment      risk, complexity, and the reasons
 ```
 
-**Definition of ready:** the need and value are clear, every criterion can be tested and has an ID, scope limits are stated, risk and complexity are set, and there are no open questions.
+**Definition of ready:** the need and value are clear, every criterion can be tested and has an ID, scope limits are stated, risk and complexity are set, and there are no open questions. Three to eight criteria are normal. What applies to every change, such as the public API and logging, stays in the guardrails.
 
 **Gate.** The agent sets `gate/ready-proposed`. A maintainer sets `gate/ready-approved`. A small workflow (*gate guard*) checks that the person is allowed to do so and otherwise removes the label. If the issue text is edited after approval, the approval is removed. Without this, an outside author could change the requirement after it was approved.
 
@@ -522,7 +522,7 @@ A person opens a PR against the policy file and the maintainer team approves it.
 
 | Threat | Protection |
 |---|---|
-| Instructions hidden in an issue or comment by an outsider | gh-aw ignores content from non-members on public repos by default. **Intake is the exception**, because it must read outsiders. It therefore gets no secrets, can only read, and may ask for three things: one comment, the label `needs-human`, and saving a requirement. A small job of our own does the saving. It never touches the original request or an approved issue, and can only set risk, complexity and `gate/ready-proposed` (D-30). |
+| Instructions hidden in an issue or comment by an outsider | gh-aw ignores content from non-members on public repos by default. **Intake is the exception**, because it must read outsiders. It therefore gets no secrets and no web access (a step of ours fetches BankID's API file for it), can only read, and may ask for three things: one comment, the label `needs-human`, and saving a requirement. A small job of our own does the saving. It never touches the original request or an approved issue, and can only set risk, complexity and `gate/ready-proposed` (D-30). |
 | Requirement or design changed after approval | Approvals are tied to a fingerprint of the text; gate guard removes them on edit, and the policy check compares again (6.1, 6.4) |
 | Agent changes its own rules | Context, workflow and policy files are high risk and need the maintainer team |
 | Agent changes a workflow to read secrets | The repo holds no secrets. When Phase 3 needs one, it goes in an environment limited to `main`, so a PR branch cannot reach it (9.2). |
@@ -559,7 +559,7 @@ This is weaker than the target: nobody but agents gives a second opinion. It end
 
 ### 9.3 Cost
 
-- gh-aw's default cap is 1,000 AI credits (about USD 10) per run and 5,000 per workflow and day. The triage run used 17. Start at **100 per run and 500 per day**, and adjust with `gh aw logs`.
+- gh-aw's default cap is 1,000 AI credits (about USD 10) per run and 5,000 per workflow and day. The triage run used 17, and the first four intake runs used 4 to 7 each. Start at **100 per run and 500 per day**, and adjust with `gh aw logs`. Intake has 200 per run, because it uses a stronger model (D-32).
 - Set a Copilot budget for the machine account.
 - Show the cost of each change in the metrics.
 
@@ -611,7 +611,9 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-27 | `docs/decisions/` holds decisions about the library only. Process decisions stay in this log, and those still in force move to a lasting `docs/process.md` when all phases are done. This plan is then kept as history. High-risk changes outside `src/` have their design approved in a comment on the issue (6.2) | Decided (2026-12-30) | Those who change the library should not have to read about the process. Upstream can take the library decisions without taking the process | *Records for process decisions too:* five of the first seven were about the process and hid the two about the library. *Write the process document now:* it would be rewritten several times | - |
 | D-28 | CodeQL is required through the ruleset rule for code scanning results. It blocks a PR that adds an alert of high or critical security severity, or another alert at error level. The workflow file stays | Decided (2026-12-30) | The CodeQL job passes as soon as the scan has finished, also when it finds something, so requiring the job would stop nothing. The rule does not depend on job names either. The workflow file keeps the setup under review, and it moves to upstream with the code | *Require the jobs by name:* blocks on a failed scan only. *GitHub's default setup:* no file to maintain and also scans the workflows, but the setup is then a repository setting that no PR shows | False alarms block PRs often |
 | D-29 | GitHub Code Quality is the code health check at Gate 3. CodeScene moves to Phase 5. Replaces D-17 | Decided (2026-12-30) by the project owner. Required for `main` since the same day | Built in, which fits the aim to use standard GitHub features. Blocks through a ruleset rule and needs no outside app with access to the code | *CodeScene now:* gives a score that shows gradual decline, and has a tool agents can use before the PR, but is one more service to connect. *Both at once:* two opinions on the same code | S9 shows that it cannot work as a gate, it starts to cost money for public repos, or code gets harder to maintain without findings |
-| D-30 | A maintainer starts intake with `/intake`. Our own job saves the requirement instead of gh-aw's built-in issue update | Recommended by the agent (2026-12-30), to be confirmed by the project owner when the PR is merged | Intake reads text from anyone, so it must not be able to open a gate. The built-in update has no limit on which labels the agent can add, so it could set `gate/ready-approved`. Labels set by a workflow do not start other workflows, so the gate guard would not notice | *Start on every new issue:* no waiting, but anyone can spend credits. *Built-in update:* no code of our own, but a hole in Gate 1. *Requirement as a comment:* no such risk, but goes against D-08 | gh-aw can limit labels in issue updates, or waiting for a maintainer slows intake down |
+| D-30 | A maintainer starts intake with `/intake`. Our own job saves the requirement instead of gh-aw's built-in issue update | Decided (2026-12-30) by the project owner, by merging PR #32 | Intake reads text from anyone, so it must not be able to open a gate. The built-in update has no limit on which labels the agent can add, so it could set `gate/ready-approved`. Labels set by a workflow do not start other workflows, so the gate guard would not notice | *Start on every new issue:* no waiting, but anyone can spend credits. *Built-in update:* no code of our own, but a hole in Gate 1. *Requirement as a comment:* no such risk, but goes against D-08 | gh-aw can limit labels in issue updates, or waiting for a maintainer slows intake down |
+| D-31 | Intake assumes what it reasonably can instead of asking, and keeps requirements short | Decided (2026-12-30) by the project owner, after a review of the first runs on issue #30 | A maintainer reads every requirement at Gate 1 anyway, so rejecting an assumption costs a minute, while a question stops the work. A short text is read, a long one is skimmed | *Ask about every open point:* fewer surprises at Gate 1, but five questions and three runs for one issue. *Assume without listing it:* faster, but hides choices from the maintainer | Assumptions are often rejected at Gate 1, or wrong ones are found later |
+| D-32 | Intake uses Claude Sonnet, with a limit of 200 AI credits per run | Decided (2026-12-30) by the project owner, after ten local trials on the request in issue #30 | Everything after Gate 1 builds on the requirement, so a weak one costs more than the run. Seven of eight trials with Claude Haiku had serious faults, and neither of the two with Sonnet. The workflow names `sonnet` without a version, so it follows the newest one in our Copilot plan. The safety check keeps its small model | *Let GitHub choose:* about a tenth of the cost, but it picks the cheapest model. *GitHub's balanced or robust level:* may choose a good model, but not the same one each time, and we have not tried it | Measured cost is much higher than estimated, or a cheaper model passes the same trials |
 
 ---
 
@@ -681,15 +683,43 @@ Each phase ends with something that can be shown. A phase starts when the previo
 ### Phase 2: Intake and Gates 1 and 2
 
 - [x] (2026-12-30) Issue forms for bug, feature and task. They set the issue type, warn about personal data and send security problems to the security policy. They replace the two old templates
-- [x] (2026-12-30) `requirements-interview` skill, the `intake` workflow and the `intake` custom agent. Written and tested locally, not yet run on GitHub
-- [ ] First real run of intake, on issue #11. Compare with upstream #576, and check the cost and which model was used
+- [x] (2026-12-30) `requirements-interview` skill, the `intake` workflow and the `intake` custom agent. The workflow runs on GitHub. The custom agent has not been tried yet
+- [x] (2026-12-30) First real runs of intake, on issue #30, which has the same text as #11. Results below
+- [x] (2026-12-30) Rework intake after a review of the first runs: fewer questions, shorter requirements, and BankID's API file for the agent (D-31)
+- [x] (2026-12-30) Choose the model for intake: Claude Sonnet, with a limit of 200 AI credits per run (D-32)
+- [ ] Run the reworked intake on issue #30. Compare with the first result and with upstream #576
 - [ ] Check in CI that the `.lock.yml` files are up to date (D-04)
 - [ ] Gate guard workflow
 - [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
 - [ ] Design workflow and decision record template
 - [ ] Public project board
 
-**Exit:** issue #11 is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
+**First runs of intake (2026-12-30).** Four runs on issue #30: two rounds of questions, a requirement with 14 criteria, and an update after a maintainer's corrections. Each took 7 to 11 minutes, and together they cost about 20 AI credits. GitHub chose the model, Claude Haiku 5.5. Signing in through the organization's Copilot plan worked, and the original request was never changed.
+
+The process worked, but the result was weaker than it looked at first. A review of the questions and criteria showed:
+
+| What we saw | What we did |
+|---|---|
+| Five questions, of which only one was partly needed. The rest were answered by the request, the code or BankID's API file | Assume and list it under *To confirm*. Ask only when a wrong guess would change most of the requirement |
+| One choice that mattered was never raised: what happens when the old setting and the new one are used together | The skill now asks about similar settings that already exist |
+| The agent could not check facts about BankID, and a wrong answer from a maintainer became a criterion. We thought that BankID's documentation needs a browser, but it is also published as one text file | A step in the workflow fetches the file before the agent starts. The agent still has no web access |
+| 14 criteria that overlapped. Two only repeated the guardrails, and two would have passed with any text | Three to eight criteria, one per behaviour. What applies to every change is left out |
+| *Constraints* and *Impact* made up a quarter of the text, but were of no use to the maintainer | Removed. The guardrails cover the first, and the design covers the second |
+| Two statements about the repository were wrong. The agent had searched, but not opened the file | State only what the agent has read |
+| Documentation was put out of scope | It is on the list of things to think through |
+
+**Trials of the reworked skill (2026-12-30).** Ten local trials on the request in issue #30 and two on an invented request, with the skill and BankID's API file but without the workflow on GitHub. The skill was improved between the trials, so they are not a strict comparison.
+
+| Model | Trials on issue #30 | Result |
+|---|---|---|
+| Claude Haiku 5.5, which GitHub chose for the first runs | 8 | No questions, and six to nine criteria. Only one was free of serious faults. Four allowed facial recognition alone in one criterion and refused it in another, three left out the settings for login, signing and payment or the messages and the result, and one handed over to a person for no good reason |
+| Claude Sonnet | 2 | No questions, eight criteria, and two points to confirm that were real choices. No serious faults |
+
+On the invented request, that the QR code should be valid for five minutes, the agent at first asked its questions without saying that BankID's limit is 30 seconds. The skill now says to start with such a limit and to propose what is possible.
+
+More rules did not make the smaller model reliable. GitHub chooses it because the default goal is low cost. Intake therefore uses Claude Sonnet (D-32). A run costs an estimated 40 to 110 AI credits (USD 0.40 to 1.10). The version in our Copilot plan may differ from the one in the trials, so the first run on GitHub must confirm both the quality and the cost.
+
+**Exit:** issue #30, which replaces #11, is taken through intake and reaches at least the coverage of upstream #576. In a test, an unauthorized approval is reverted, and so are approvals after the requirement or the design comment is edited.
 
 ### Phase 3: Build and Gate 3
 

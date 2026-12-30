@@ -19,11 +19,29 @@ permissions:
   copilot-requests: write
 
 engine: copilot
+# GitHub would choose the cheapest model, which was not reliable enough for this (D-32).
+model: sonnet
 timeout-minutes: 10
-max-ai-credits: 100
+max-ai-credits: 200
 max-daily-ai-credits: 500
 
 network: defaults
+
+# The agent reads text from anyone, so it has no web access. This step fetches one fixed file for it.
+# If that fails, intake still works, but the agent cannot check facts about BankID.
+# Update the address when BankID publishes a new version: https://developers.bankid.com/api-references/auth--sign/overview
+pre-agent-steps:
+  - name: Fetch BankID's API file
+    env:
+      BANKID_API_FILE: https://developers.bankid.com/assets/openapi/openapi-auth-sign-6.1.11.yaml
+    run: |
+      file="$RUNNER_TEMP/bankid-openapi.yaml"
+      if curl --fail --silent --show-error --proto '=https' --max-time 30 --max-filesize 1000000 --output "$file" "$BANKID_API_FILE" \
+        && grep -q '^openapi:' "$file" && grep -q 'hintCode' "$file"; then
+        mv "$file" "$GITHUB_WORKSPACE/bankid-openapi.yaml"
+      else
+        echo "::warning title=BankID's API file was not fetched::Check the address in .github/workflows/intake.md. BankID may have published a new version."
+      fi
 
 tools:
   bash: ["cat", "grep", "head", "ls", "tail", "wc"]
@@ -44,6 +62,8 @@ safe-outputs:
   report-incomplete:
     create-issue: false
   threat-detection:
+    # Without this, the safety check would use the model above.
+    model: detection
     max-ai-credits: 50
   add-comment:
     max: 1
@@ -99,7 +119,7 @@ safe-outputs:
               const START = '<!-- intake:requirement:start -->';
               const END = '<!-- intake:requirement:end -->';
               const LEVELS = ['low', 'medium', 'high'];
-              const HEADINGS = ['Need', 'Acceptance criteria', 'Out of scope', 'Constraints', 'Impact', 'Assessment'];
+              const HEADINGS = ['Need', 'To confirm', 'Acceptance criteria', 'Out of scope', 'Assessment'];
 
               const output = JSON.parse(fs.readFileSync(process.env.GH_AW_AGENT_OUTPUT, 'utf8'));
               const items = output.items.filter(item => item.type === 'save_requirement');
@@ -180,7 +200,7 @@ Follow this skill:
 
 You cannot talk to anyone directly. Finish with **one** of these three:
 
-**1. The requirement is ready.** Call `save_requirement` with the whole requirement. The risk and complexity must be the same as in its *Assessment*. If the issue already has a `risk/` label, do not go below that level. If you think it is too high, say so in your comment. Then call `add_comment` with a short list: what you assumed, what is left *To check* and which criteria that may change, and what a maintainer should look at most closely. Write at most 120 words and do not repeat the requirement. Say that you have **proposed** a requirement, since the saving happens after your comment.
+**1. The requirement is ready.** Call `save_requirement` with the whole requirement. The risk and complexity must be the same as in its *Assessment*. If the issue already has a `risk/` label, do not go below that level. If you think it is too high, say so in your comment. Then call `add_comment` with how many points there are under *To confirm*, and the one or two that matter most. Write at most 80 words and do not repeat the requirement. Say that you have **proposed** a requirement, since the saving happens after your comment.
 
 **2. Something is missing.** Call `add_comment` with the heading `### Intake: questions, round 1` (or `round 2`) and your questions as a numbered list, and mention the author of the issue. End with: "A maintainer can write `/intake` again when these are answered." Do not save a half-finished requirement.
 
@@ -188,6 +208,6 @@ You cannot talk to anyone directly. Finish with **one** of these three:
 
 To know which round it is, look for earlier comments by `github-actions` with the heading `### Intake: questions, round ...`. After round 2, choose 1 or 3, never 2. Other automatic comments, such as old triage reports, are not yours. They can be wrong, so check what they say against the code.
 
-You have no web access. Do not state facts about BankID that you cannot find in this repository or in the issue. List them under *To check* instead.
+You have no web access, but BankID's API file is in `bankid-openapi.yaml` in the root of the repository. It has every request, response and hint code, and the message that BankID recommends for each code. It is about 4,000 lines, so search it with `grep` and read the lines around what you find. If the file is missing, say so in your comment. Do not state facts about BankID that you cannot find there or in this repository. List them under *To confirm* as not checked.
 
-If the issue already has a requirement and new comments ask for a change, update it and save it again with the same criteria numbers.
+If the issue already has a requirement, and new comments or a newer format call for a change, update it and save it again.
