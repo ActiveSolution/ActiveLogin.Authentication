@@ -442,7 +442,7 @@ GitHub supports level 3 directly. Since October 2026, Copilot's approval can cou
 **Starting point.** All change types start at level 1, with one exception: changes that touch **only `docs/articles/**`** start at level 3 at the pull request gate. The need is still approved by a person at Gate 1.
 
 - *Not included:* `README.md` (it ships inside the packages), `BREAKINGCHANGES.md`, `SECURITY.md`, `AGENTS.md`, `docs/context/**` and `docs/decisions/**`.
-- *Sampling (proposed):* a maintainer reads the first five after merge, then one in three, and at least one a week. Results are recorded, since this change type has no track record yet.
+- *Sampling (proposed):* a maintainer reads the first five after merge, then one in three, and at least one a week. Results are recorded, since this change type has no track record yet. The log starts in Phase 5. Until then nothing is sampled, but a person still merges every PR.
 - *Known risk:* these articles include certificate and configuration instructions, and in the upstream repo they are published when merged. Wrong security advice could go live before anyone reads it. Before the move to upstream, review the sampling results and decide whether level 3 stays.
 - *Deliberate exception:* starting everything at level 1 is the more cautious choice. D-18 explains why we did not, and it is worth explaining in the showcase.
 
@@ -674,7 +674,6 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) Code Quality tested as a gate (S9) and required at warning level in `main: always` (D-29)
 - [ ] Check with a second person, without admin rights, who can dismiss a finding
 - [x] (2026-12-29) Copilot approvals turned on, limited to `docs/articles/**`. The limit was confirmed with PR #17 (S7)
-- [ ] Start the sampling log for changes that Copilot approved
 
 **Exit:** a cloud agent session can run `verify.ps1` successfully from a clean start (met 2026-12-30). Package validation fails on PR #14 (met 2026-12-29).
 
@@ -716,6 +715,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Weekly metrics report
 - [ ] Automatic freeze when quality drops
 - [ ] Evaluate CodeScene against what Code Quality has found and missed. Set it up if it adds enough (D-29, S2)
+- [ ] Start the sampling log for changes that Copilot approved (8.1). Moved here from Phase 1 on 2026-12-30 by the project owner. Start it earlier if the move to upstream comes first, since that decision needs the results
 - [ ] First review of autonomy levels, based on recorded verdicts
 - [ ] Close this plan (D-27): write `docs/process.md`, a short description of how we work with the reasons for the decisions still in force. Mark this plan as finished, and point `AGENTS.md` and `docs/decisions/README.md` to the new document
 
