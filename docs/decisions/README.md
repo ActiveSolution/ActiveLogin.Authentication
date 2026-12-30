@@ -6,6 +6,7 @@ A decision record explains an important choice about the library: what we decide
 |---|---|
 | [0001 Every build checks the public API](0001-every-build-checks-the-public-api.md) | Accepted |
 | [0002 Automated tests use simulated BankID only](0002-automated-tests-use-simulated-bankid.md) | Accepted |
+| [0003 Add BankIdStepUp setting (mrtd, or mrtd or face) for login, signing and payment](0003-add-bankidstepup-setting-mrtd-or-mrtd-or-face-for-login.md) | Accepted |
 
 ## When to write one
 
