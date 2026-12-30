@@ -5,6 +5,8 @@
 .DESCRIPTION
     Level 1: everything compiles and the unit tests pass.
     Level 2: level 1, and no package breaks its public API compared with the last release.
+    Level 3: level 2, and login, signing and payment work in a browser with simulated BankID.
+             Downloads the browser the first time.
 
     Exits with 0 when every step passes, otherwise with 1.
 
@@ -16,8 +18,8 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet(1, 2)]
-    [int] $Level = 2,
+    [ValidateSet(1, 2, 3)]
+    [int] $Level = 3,
 
     [ValidateSet('Release', 'Debug')]
     [string] $Configuration = 'Release'
@@ -100,6 +102,10 @@ function Test-PublicApi {
     }
 }
 
+function Test-InBrowser {
+    Invoke-DotNet test --project test/ActiveLogin.Authentication.BankId.Browser.Test/ActiveLogin.Authentication.BankId.Browser.Test.csproj --configuration $Configuration --no-build
+}
+
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     Invoke-Step 'Restore' { Invoke-DotNet restore $solution --verbosity quiet }
@@ -108,11 +114,15 @@ try {
         Invoke-Step 'Build' { Invoke-DotNet build $solution --configuration $Configuration --no-restore --verbosity quiet --nologo }
     }
 
-    # The tests and the API check do not depend on each other, so report both.
+    # These do not depend on each other, so report all of them.
     if (-not (Test-Failed)) {
-        Invoke-Step 'Unit tests' { Invoke-DotNet test --solution $solution --configuration $Configuration --no-build }
+        # The quotes matter: PowerShell would otherwise split the argument at the colon.
+        Invoke-Step 'Unit tests' { Invoke-DotNet test --solution $solution --configuration $Configuration --no-build '-p:SkipBrowserTests=true' }
         if ($Level -ge 2) {
             Invoke-Step 'Public API' { Test-PublicApi }
+        }
+        if ($Level -ge 3) {
+            Invoke-Step 'Browser tests' { Test-InBrowser }
         }
     }
 }

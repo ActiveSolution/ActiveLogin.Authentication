@@ -45,7 +45,7 @@
 	//    * If only using Remote - Containers with a local container, uncomment this line instead:
 	//      "mounts": [ "source=${env:HOME}${env:USERPROFILE}/.aspnet/https,target=/home/vscode/.aspnet/https,type=bind" ],
 
-	"postCreateCommand": "dotnet restore ActiveLogin.Authentication.sln",
+	"postCreateCommand": "dotnet restore ActiveLogin.Authentication.sln && pwsh ./build/install-browser.ps1",
 
 	// Comment out to connect as root instead. More info: https://aka.ms/vscode-remote/containers/non-root.
 	"remoteUser": "vscode"

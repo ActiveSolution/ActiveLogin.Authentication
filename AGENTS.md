@@ -10,7 +10,7 @@ This file is a map. Read the documents it points to before you change the code t
 pwsh ./build/verify.ps1
 ```
 
-This restores, builds, runs all unit tests and compares the public API of every package with the last release. It takes about a minute and must pass before you call a change done. `-Level 1` skips the API comparison and is useful while you work.
+This restores, builds, runs all unit tests, compares the public API of every package with the last release, and goes through login, signing and payment in a browser with simulated BankID. It takes about two minutes and must pass before you call a change done. While you work, `-Level 1` runs only the unit tests and `-Level 2` skips the browser. The first run downloads the browser.
 
 If a step fails, fix the cause. Never remove a test, loosen a check or add a suppression file to make it pass. If you think the check is wrong, say so and stop.
 
@@ -48,12 +48,12 @@ The reasons and details are in [guardrails](docs/context/guardrails.md).
 | Path | Content |
 |---|---|
 | `src/` | The seven packages |
-| `test/` | Unit tests. `AzureMonitor` and `QRCoder` have no test project |
+| `test/` | Unit tests, and browser tests in `ActiveLogin.Authentication.BankId.Browser.Test`. `AzureMonitor` and `QRCoder` have no test project |
 | `samples/` | Example applications. Not published as packages |
 | `docs/articles/` | Published user documentation |
 | `docs/context/` | Knowledge for people and agents who work in this repository |
 | `docs/decisions/` | Important decisions about the library and the reasons for them |
-| `build/` | The verification script |
+| `build/` | The verification script, and a script that prepares a Linux machine for the browser tests |
 
 ## Working in this repository
 
