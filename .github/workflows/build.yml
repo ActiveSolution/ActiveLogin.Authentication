@@ -19,8 +19,10 @@ jobs:
             include:
             - os: windows-latest
               artifactName: activelogin-authentication-nuget-windows
-            - os: macos-15-intel
-              artifactName: activelogin-authentication-nuget-macos
+            # macOS is turned off for now because it takes much longer than the others.
+            # When it is turned on again, also add both macOS jobs back to the required checks for main.
+            # - os: macos-15-intel
+            #   artifactName: activelogin-authentication-nuget-macos
             - os: ubuntu-latest
               artifactName: activelogin-authentication-nuget-ubuntu
     env:
@@ -43,6 +45,8 @@ jobs:
 
       - name: 'Dotnet pack: ci'
         run: |
+          # Stop at the first command that fails. Otherwise only the last one decides the result.
+          $PSNativeCommandUseErrorActionPreference = $true
           dotnet pack ./src/ActiveLogin.Authentication.BankId.Api/ActiveLogin.Authentication.BankId.Api.csproj --output ${{ env.ciOutputFolder }} --configuration ${{ env.dotnetBuildConfiguration }} --verbosity ${{ env.dotnetVerbosity }} /p:Configuration=${{ env.dotnetBuildConfiguration }} /p:RepositoryBranch=${{ env.sourceRepositoryBranch }} /p:RepositoryCommit=${{ env.sourceRepositoryCommit }} /p:VersionSuffix=ci-$env:GITHUB_RUN_ID
           dotnet pack ./src/ActiveLogin.Authentication.BankId.Core/ActiveLogin.Authentication.BankId.Core.csproj --output ${{ env.ciOutputFolder }} --configuration ${{ env.dotnetBuildConfiguration }} --verbosity ${{ env.dotnetVerbosity }} /p:Configuration=${{ env.dotnetBuildConfiguration }} /p:RepositoryBranch=${{ env.sourceRepositoryBranch }} /p:RepositoryCommit=${{ env.sourceRepositoryCommit }} /p:VersionSuffix=ci-$env:GITHUB_RUN_ID
           dotnet pack ./src/ActiveLogin.Authentication.BankId.AspNetCore/ActiveLogin.Authentication.BankId.AspNetCore.csproj --output ${{ env.ciOutputFolder }} --configuration ${{ env.dotnetBuildConfiguration }} --verbosity ${{ env.dotnetVerbosity }} /p:Configuration=${{ env.dotnetBuildConfiguration }} /p:RepositoryBranch=${{ env.sourceRepositoryBranch }} /p:RepositoryCommit=${{ env.sourceRepositoryCommit }} /p:VersionSuffix=ci-$env:GITHUB_RUN_ID
@@ -56,6 +60,8 @@ jobs:
 
       - name: 'Dotnet pack: release'
         run: |
+          # Stop at the first command that fails. Otherwise only the last one decides the result.
+          $PSNativeCommandUseErrorActionPreference = $true
           dotnet pack ./src/ActiveLogin.Authentication.BankId.Api/ActiveLogin.Authentication.BankId.Api.csproj --output ${{ env.releaseOutputFolder }} --configuration ${{ env.dotnetBuildConfiguration }} --verbosity ${{ env.dotnetVerbosity }} /p:Configuration=${{ env.dotnetBuildConfiguration }} /p:RepositoryBranch=${{ env.sourceRepositoryBranch }} /p:RepositoryCommit=${{ env.sourceRepositoryCommit }}
           dotnet pack ./src/ActiveLogin.Authentication.BankId.Core/ActiveLogin.Authentication.BankId.Core.csproj --output ${{ env.releaseOutputFolder }} --configuration ${{ env.dotnetBuildConfiguration }} --verbosity ${{ env.dotnetVerbosity }} /p:Configuration=${{ env.dotnetBuildConfiguration }} /p:RepositoryBranch=${{ env.sourceRepositoryBranch }} /p:RepositoryCommit=${{ env.sourceRepositoryCommit }}
           dotnet pack ./src/ActiveLogin.Authentication.BankId.AspNetCore/ActiveLogin.Authentication.BankId.AspNetCore.csproj --output ${{ env.releaseOutputFolder }} --configuration ${{ env.dotnetBuildConfiguration }} --verbosity ${{ env.dotnetVerbosity }} /p:Configuration=${{ env.dotnetBuildConfiguration }} /p:RepositoryBranch=${{ env.sourceRepositoryBranch }} /p:RepositoryCommit=${{ env.sourceRepositoryCommit }}
@@ -87,8 +93,9 @@ jobs:
         include:
         - os: windows-latest
           artifactName: activelogin-authentication-samples-windows
-        - os: macos-15-intel
-          artifactName: activelogin-authentication-samples-macos
+        # macOS is turned off for now, see the comment in package_nuget.
+        # - os: macos-15-intel
+        #   artifactName: activelogin-authentication-samples-macos
         - os: ubuntu-latest
           artifactName: activelogin-authentication-samples-ubuntu
 
@@ -120,6 +127,8 @@ jobs:
 
       - name: Dotnet publish
         run : |
+          # Stop at the first command that fails. Otherwise only the last one decides the result.
+          $PSNativeCommandUseErrorActionPreference = $true
           dotnet publish ./samples/IdentityServer.ClientSample/IdentityServer.ClientSample.csproj --configuration ${{ env.dotnetBuildConfiguration }} --output ${{ env.publishOutputFolder }}/IdentityServer.ClientSample --self-contained --runtime win-x86
           dotnet publish ./samples/IdentityServer.ServerSample/IdentityServer.ServerSample.csproj --configuration ${{ env.dotnetBuildConfiguration }} --output ${{ env.publishOutputFolder }}/IdentityServer.ServerSample --self-contained --runtime win-x86
           dotnet publish ./samples/Standalone.MvcSample/Standalone.MvcSample.csproj --configuration ${{ env.dotnetBuildConfiguration }} --output ${{ env.publishOutputFolder }}/Standalone.MvcSample --self-contained --runtime win-x86
