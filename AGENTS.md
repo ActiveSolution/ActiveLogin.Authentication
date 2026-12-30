@@ -39,6 +39,7 @@ The reasons and details are in [guardrails](docs/context/guardrails.md).
 | Add a class, move code or find where something belongs | [Architecture](docs/context/architecture.md) |
 | Touch BankID requests, hint codes, QR codes or app launch | [BankID domain](docs/context/domain/bankid.md) |
 | Change what users of the packages see or configure | [User documentation](docs/articles/bankid.md) |
+| Find out why something is the way it is, or make a high-risk change | [Decision records](docs/decisions/README.md) |
 | Make an intended breaking change | [BREAKINGCHANGES.md](BREAKINGCHANGES.md) |
 | Understand the delivery process | [Implementation plan](docs/agentic-delivery/implementation-plan.md) |
 
@@ -51,6 +52,7 @@ The reasons and details are in [guardrails](docs/context/guardrails.md).
 | `samples/` | Example applications. Not published as packages |
 | `docs/articles/` | Published user documentation |
 | `docs/context/` | Knowledge for people and agents who work in this repository |
+| `docs/decisions/` | Important decisions about the library and the reasons for them |
 | `build/` | The verification script |
 
 ## Working in this repository

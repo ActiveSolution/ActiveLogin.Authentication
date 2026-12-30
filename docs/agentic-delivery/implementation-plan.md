@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Decisions made 2026-12-29. Phase 0 has started; done items are ticked in section 11. |
-| Last updated | 2026-12-29 |
+| Status | Decisions made 2026-12-29. Phase 1 is in progress; done items are ticked in section 11. |
+| Last updated | 2026-12-30 |
 | Applies to | `ActiveSolution/ActiveLogin.Authentication` (fork). To be proposed for `ActiveLogin/ActiveLogin.Authentication` (upstream) after the pilot |
 | Source of the method | Evidi Agentic Delivery |
 
@@ -11,7 +11,7 @@ This document explains how each part of the Evidi agentic delivery process can b
 
 **How to read it.** Section 1 is the summary. Section 2 is what we found in the repo. Sections 3 to 9 describe the design. Section 10 is the decision log, section 11 the work plan, and section 12 what is still open.
 
-**Decision status.** D-01 to D-22 in section 10 were made by the project owner on 2026-12-29. D-23 is the project owner's suggestion from the same day; the details are our recommendation and wait for Q8 and Q9. D-24 and D-25 were decided by the project owner the same day; how D-25 is set up is our recommendation. Numbers marked *proposed* (thresholds, sampling, caps) are starting points to be tuned. Facts marked *(verify)* could not be confirmed in documentation and have a spike in section 11.
+**Decision status.** D-01 to D-22 in section 10 were made by the project owner on 2026-12-29. D-23 is the project owner's suggestion from the same day; the details are our recommendation and wait for Q8 and Q9. D-24 and D-25 were decided by the project owner the same day; how D-25 is set up is our recommendation. Later decisions have their own date in the log. Numbers marked *proposed* (thresholds, sampling, caps) are starting points to be tuned. Facts marked *(verify)* could not be confirmed in documentation and have a spike in section 11.
 
 ---
 
@@ -595,6 +595,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-24 | Maintainer team of three in the fork: the project owner, a second approver for agent PRs and a third maintainer | Decided (2026-12-29); people to be confirmed | Smallest team that can approve high-risk agent PRs while the pilot uses the project owner's token | A larger team: more slack, can be added later | High-risk PRs wait because someone is away, or the machine account is in place (D-12) |
 | D-25 | Solo period first: the project owner can merge without another person's approval, but never without a PR and passing checks | Decided (2026-12-29), temporary | One person works on the project at first, and GitHub does not allow approving your own PR | *Require no approvals at all:* simpler, but any token that can merge could then do so without a person, and the exception would leave no trace. *Wait for a second maintainer:* stops the work | A second maintainer is active, and at the latest before the move to upstream |
 | D-26 | macOS is left out of the `Build` workflow and the required checks for now | Decided (2026-12-29), temporary | The macOS package job took about 6.5 minutes, and the slowest of the others under 3. Every PR waited for it | *Run macOS but do not require it:* still possible later, but keeps a slow job on every PR | An error shows up on macOS only, and at the latest before the move to upstream |
+| D-27 | `docs/decisions/` holds decisions about the library only. Process decisions stay in this log, and those still in force move to a lasting `docs/process.md` when all phases are done. This plan is then kept as history | Decided (2026-12-30) | Those who change the library should not have to read about the process. Upstream can take the library decisions without taking the process | *Records for process decisions too:* five of the first seven were about the process and hid the two about the library. *Write the process document now:* it would be rewritten several times | - |
 
 ---
 
@@ -637,14 +638,14 @@ Each phase ends with something that can be shown. A phase starts when the previo
 
 ### Phase 1: Context and verification
 
-- [ ] `AGENTS.md`, `CLAUDE.md` import, and the four context documents, drafted by an agent and reviewed by maintainers. Drafted 2026-12-29 from the code and BankID's documentation; done when a maintainer has read them
+- [x] (2026-12-30, PR #18) `AGENTS.md`, `CLAUDE.md` import, and the four context documents. Drafted by an agent from the code and BankID's documentation, merged by the project owner
 - [ ] Handle what writing the context documents uncovered, as separate issues. They are good first cases for Gate 1:
   - `UseDeviceData` in `AddBankId` is overwritten by a later `AddBankIdAuth`, `AddBankIdSign` or `AddBankIdPayment` (confirmed with a test program for `AddBankIdAuth`)
   - `docs/articles/bankid.md`: the device data example for mobile apps throws an exception, the name of the UI options cookie is wrong, and Edge is missing from the Android browsers that do not use the app link
   - eight hint codes in BankID's documentation are missing from `CollectHintCode`
 - [ ] Before the move to upstream: `docs.yml` copies every Markdown file in the root to the public documentation site. Leave out `AGENTS.md` and `CLAUDE.md`
-- [ ] First decision records, starting with the accepted decisions in section 10
-- [ ] Correct the .NET version in `README.md`
+- [x] (2026-12-30) First decision records: two in `docs/decisions/` (from D-13 and D-21), with an index and a template. Only decisions about the library go there. Decisions about the process stay in section 10 (D-27)
+- [x] (2026-12-30) Correct the .NET version in `README.md`
 - [x] (2026-12-29) `build/verify.ps1` with levels 1 and 2; package validation for all seven packages. Levels 1 and 2 take about a minute
 - [ ] Let the `Build` workflow call `verify.ps1` when level 3 exists. Until then it runs the same steps itself
 - [ ] Before the move to upstream: turn macOS on again in `build.yml`, and add both macOS jobs back to the required checks in `main: always` (D-26)
@@ -693,6 +694,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [ ] Weekly metrics report
 - [ ] Automatic freeze when quality drops
 - [ ] First review of autonomy levels, based on recorded verdicts
+- [ ] Close this plan (D-27): write `docs/process.md`, a short description of how we work with the reasons for the decisions still in force. Mark this plan as finished, and point `AGENTS.md` and `docs/decisions/README.md` to the new document
 
 **Exit:** four weekly reports with real data, one documented decision on whether to raise a level, and one issue that started from a demo site signal (a planned test counts) and reached Gate 1 without personal data in it.
 
