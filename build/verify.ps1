@@ -3,7 +3,7 @@
     Verifies the repository. The same command for people, agents and CI.
 
 .DESCRIPTION
-    Level 1: everything compiles and the unit tests pass.
+    Level 1: everything compiles, the unit tests pass and the risk policy is complete.
     Level 2: level 1, and no package breaks its public API compared with the last release.
     Level 3: level 2, and login, signing and payment work in a browser with simulated BankID.
              Downloads the browser the first time.
@@ -125,6 +125,9 @@ try {
             Invoke-Step 'Browser tests' { Test-InBrowser }
         }
     }
+
+    # Needs no build, so it always runs.
+    Invoke-Step 'Risk policy' { & ./build/test-policy.ps1 }
 }
 finally {
     Pop-Location
