@@ -70,13 +70,12 @@ safe-outputs:
     pull-requests: false
   jobs:
     # The built-in create-pull-request is not used on purpose. Workflows may not open pull requests here,
-    # and it would then create an extra public issue. This job can only write one record and one comment.
+    # and it would then create an extra public issue. This job can only write one comment and set one label.
     save-design:
       description: Saves the finished design and proposes it to the maintainers. Use it only when the design has every heading and a test for every criterion.
       runs-on: ubuntu-latest
       output: The design will be saved.
       permissions:
-        contents: write
         issues: write
       inputs:
         title:
@@ -89,11 +88,6 @@ safe-outputs:
           required: true
           type: string
           max-length: 40000
-        changes_src:
-          description: Does the design change anything under src/?
-          required: true
-          type: choice
-          options: ["yes", "no"]
       steps:
         - name: Set up the text cleaner
           uses: github/gh-aw-actions/setup@v1.4.8
@@ -119,9 +113,8 @@ safe-outputs:
               const output = JSON.parse(fs.readFileSync(process.env.GH_AW_AGENT_OUTPUT, 'utf8'));
               const items = output.items.filter(item => item.type === 'save_design');
               if (items.length !== 1) throw new Error(`Expected one design, got ${items.length}`);
-              const { changes_src } = items[0];
-              if (typeof items[0].title !== 'string' || typeof items[0].design !== 'string' || !['yes', 'no'].includes(changes_src)) {
-                throw new Error('The title, the design or changes_src is not valid');
+              if (typeof items[0].title !== 'string' || typeof items[0].design !== 'string') {
+                throw new Error('The title or the design is not valid');
               }
               const title = sanitizeContent(items[0].title).replace(/[\[\]|<>`#\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
               const design = sanitizeContent(items[0].design.replace(/\r\n/g, '\n')).trim();
@@ -154,81 +147,14 @@ safe-outputs:
               if (untested.length > 0) throw new Error(`No test for ${untested.join(', ')}`);
               if (unknown.length > 0) throw new Error(`Tests for criteria that do not exist: ${unknown.join(', ')}`);
 
-              let text;
-              if (labels.includes('risk/high') && changes_src === 'yes') {
-                // High risk in src/: a decision record on its own branch. A person opens the pull request.
-                const branch = `decision/issue-${issue_number}`;
-                const base = context.payload.repository.default_branch;
-                const baseSha = (await github.rest.git.getRef({ ...repo, ref: `heads/${base}` })).data.object.sha;
-
-                let previous;
-                try {
-                  previous = (await github.rest.repos.getCommit({ ...repo, ref: `heads/${branch}` })).data;
-                } catch (error) {
-                  if (error.status !== 404 && error.status !== 422) throw error;
-                }
-                // Amending keeps the bot as author, so check the committer too. For commits through the API that is GitHub itself.
-                if (previous && !(previous.author?.login === BOT && [BOT, 'web-flow'].includes(previous.committer?.login))) {
-                  throw new Error(`A person has changed the branch ${branch}, so it is not overwritten`);
-                }
-
-                const files = (await github.rest.repos.getContent({ ...repo, path: 'docs/decisions', ref: baseSha })).data;
-                const last = Math.max(0, ...files.map(file => Number(file.name.match(/^(\d{4})-/)?.[1] ?? 0)));
-                const number = String(last + 1).padStart(4, '0');
-                const slug = title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(.{1,60})(-.*)?$/, '$1').slice(0, 60);
-                if (!slug) throw new Error('The title has no letters or digits');
-                const name = `${number}-${slug}.md`;
-                const record = [
-                  `# ${number} ${title}`, '',
-                  '| | |', '|---|---|', '| Status | Accepted |', `| Decided | ${new Date().toISOString().slice(0, 10)} |`,
-                  `| Issue | [#${issue_number}](${issue.html_url}) |`, '',
-                  design, '',
-                ].join('\n');
-
-                const index = (await github.rest.repos.getContent({ ...repo, path: 'docs/decisions/README.md', ref: baseSha })).data;
-                const indexLines = Buffer.from(index.content, 'base64').toString('utf8').replace(/\r\n/g, '\n').split('\n');
-                const lastRow = indexLines.findLastIndex(line => /^\| \[\d{4} /.test(line));
-                if (lastRow < 0) throw new Error('The table in docs/decisions/README.md was not found');
-                indexLines.splice(lastRow + 1, 0, `| [${number} ${title}](${name}) | Accepted |`);
-
-                const tree = await github.rest.git.createTree({
-                  ...repo,
-                  base_tree: baseSha,
-                  tree: [
-                    { path: `docs/decisions/${name}`, mode: '100644', type: 'blob', content: record },
-                    { path: 'docs/decisions/README.md', mode: '100644', type: 'blob', content: indexLines.join('\n') },
-                  ],
-                });
-                // A new version builds on the old one, so that nothing is lost and no force push is needed.
-                const commit = await github.rest.git.createCommit({
-                  ...repo,
-                  message: `Propose decision ${number} for issue ${issue_number}`,
-                  tree: tree.data.sha,
-                  parents: previous ? [previous.sha, baseSha] : [baseSha],
-                });
-                if (previous) await github.rest.git.updateRef({ ...repo, ref: `heads/${branch}`, sha: commit.data.sha, force: false });
-                else await github.rest.git.createRef({ ...repo, ref: `refs/heads/${branch}`, sha: commit.data.sha });
-
-                const web = `${context.serverUrl}/${repo.owner}/${repo.repo}`;
-                const query = new URLSearchParams({
-                  expand: '1',
-                  title: `Decision ${number}: ${title}`,
-                  body: `The design for #${issue_number}. Merging this approves the design at Gate 2.`,
-                });
-                const decision = lines.slice(lines.indexOf('## Decision') + 1, lines.findIndex((line, i) => i > lines.indexOf('## Decision') && line.startsWith('## '))).join('\n').trim();
-                text = [
-                  MARKER, `## Proposed design: ${title}`, '', decision, '',
-                  `The whole design is in [${name}](${web}/blob/${branch}/docs/decisions/${name}).`, '', '---', '',
-                  `**For the maintainer (Gate 2, high risk):** [open the pull request](${web}/compare/${base}...${branch}?${query}) and review the decision record there. Merging it approves the design. Then set the label \`gate/design-approved\` here. To get a new version, write what to change in a comment, and then \`/design\` in a comment of its own.`,
-                ].join('\n');
-              } else {
-                // The agent decides whether src/ changes, so show that where it matters.
-                const claim = labels.includes('risk/high') ? ['**This design says that nothing under `src/` changes.** If that is wrong, it needs a decision record instead.', ''] : [];
-                text = [
-                  MARKER, `## Proposed design: ${title}`, '', design.replace(/^(#{2,3}) /gm, '#$1 '), '', '---', '', ...claim,
-                  '**For the maintainer (Gate 2):** approve this version with the label `gate/design-approved`. To get a new version, write what to change in a comment, and then `/design` in a comment of its own.',
-                ].join('\n');
-              }
+              // The headings stay as they are, so that the design can be copied unchanged into a decision record.
+              const record = labels.includes('risk/high')
+                ? ['**High risk:** if this changes anything under `src/`, the first pull request that builds it also adds this design to `docs/decisions/`.', '']
+                : [];
+              const text = [
+                MARKER, `# Proposed design: ${title}`, '', design, '', '---', '', ...record,
+                '**For the maintainer (Gate 2):** approve this version with the label `gate/design-approved`. To get a new version, write what to change in a comment, and then `/design` in a comment of its own.',
+              ].join('\n');
 
               const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number, per_page: 100 });
               await github.rest.issues.createComment({ ...repo, issue_number, body: text });
@@ -263,8 +189,8 @@ Follow this skill:
 
 You cannot talk to anyone directly, and you cannot change files. Finish with **one** of these two:
 
-**1. The design is ready.** Call `save_design` with a title that states the decision, the whole design, and whether it changes anything under `src/`. Do not write a comment. The job publishes the design and tells the maintainer what to do.
+**1. The design is ready.** Call `save_design` with a title that states the decision, and the whole design. Do not write a comment. The job publishes the design and tells the maintainer what to do.
 
 **2. A person must take over.** Call `add_labels` with `needs-human`, and `add_comment` with the reason in a few sentences.
 
-If there is an earlier design, comments after it may ask for changes. Follow what a maintainer asks for, if it agrees with the requirement and the guardrails. Write the whole design again, not only the changes. An earlier version for a high-risk issue is in the branch `decision/issue-${{ github.event.issue.number }}`, which you cannot read, so start from the comments and the code.
+If there is an earlier design, it is in a comment on the issue, and comments after it may ask for changes. Follow what a maintainer asks for, if it agrees with the requirement and the guardrails. Write the whole design again, not only the changes.
