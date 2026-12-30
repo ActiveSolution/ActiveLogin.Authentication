@@ -260,7 +260,7 @@ Losing Gate 1 also removes Gate 2, because the design was made for the old requi
 **The gate guard comes in Phase 5** (moved from Phase 2 on 2026-12-30 by the project owner). While one person approves everything, it would mostly check that person's own approvals. Until it exists:
 
 - the labels are the only record of an approval. GitHub lets people with triage access or more set them, and the issue shows who did,
-- nothing removes an approval when the text changes. The maintainer looks at the edit history of the issue and the design comment before work starts and before merging, and takes the label away if the text was changed after the approval,
+- nothing removes an approval when the text changes or an approved design is deleted or replaced. Before work starts and before merging, the maintainer checks the issue's edit history and the approved design's edit history (for a comment) or commit history (for a merged decision record), confirms that the design has not been deleted or replaced, and removes the relevant approval label if the approved text has changed or the design has been deleted or replaced,
 - if a requirement loses its approval, the maintainer also takes away the approval of the design.
 
 The gate guard is built earlier if a second person starts to approve, or if the move to upstream comes first.
