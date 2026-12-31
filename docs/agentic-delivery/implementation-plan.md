@@ -463,7 +463,7 @@ GitHub supports level 3 directly. Since October 2026, Copilot's approval can cou
 - **Low:** `docs/articles/`, `samples/` and `test/`, except project files and instructions to agents.
 - **Medium:** everything else.
 
-The highest level that matches any changed file applies. Nothing uses the file yet. The policy check in Phase 3 will read it.
+The highest level that matches any changed file applies. The intake skill reads it when it sets the risk. Nothing enforces it yet. The policy check in Phase 3 will.
 
 The autonomy levels are added together with the policy check, since nothing would read them before that. Illustration:
 
@@ -681,7 +681,8 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) Run intake with high reasoning effort, on issue #36, which is a new copy of the same request. Results below
 - [x] (2026-12-30) Gate 1 approved for the request, first on issue #36 and then on #41, a new copy that tests the whole flow. The earlier copies (#11, #30, #34 and #36) have been deleted, so their numbers in this plan no longer lead anywhere
 - [x] (2026-12-31) Try intake on a new and less complete request, issue #46, to see that it asks when it should. It does. Results below
-- [ ] Answer the last question on issue #46 and see that the requirement that follows is good enough for Gate 1
+- [x] (2026-12-31) Answer the last question on issue #46 and see that the requirement that follows is good enough for Gate 1. It is not. Results below
+- [ ] Run the improved intake on a new copy of issue #46, with the answers in the text, and see that it finds issue #41 and sets the right risk
 - [x] (2026-12-30) Policy file with the lowest risk level per path, and the test that keeps the high-risk list complete (8.2, D-35)
 - [x] (2026-12-30) Design workflow, `solution-design` skill and decision record template (D-33). Tried locally, not yet on GitHub
 - [x] (2026-12-30) High-risk designs are approved on the issue, like medium risk (D-34)
@@ -753,18 +754,27 @@ The agent made 7 lookups, against about 20 in the local trials with Sonnet. It d
 - **Still wrong:** one criterion includes a change to `docs/context/`, which the guardrails say must be a change of its own. Another promises that orders in progress survive an upgrade, which makes the change harder than it needs to be.
 - **Not a fair comparison:** the agent also read issue #30 and followed the decisions there. That is what it should do, but it means that some of the improvement does not come from the higher effort.
 
-**Trial with an incomplete request (2026-12-31).** We wrote a deliberately vague request, issue #46: when a login fails, it is hard to know why, and there should be better information. It can mean what the person logging in sees, or what the people who run the service get to know. Two runs, with a maintainer's answers in between.
+**Trial with an incomplete request (2026-12-31).** We wrote a deliberately vague request, issue #46: when a login fails, it is hard to know why, and there should be better information. It can mean what the person logging in sees, or what the people who run the service get to know. Three runs, with a maintainer's answers in between.
 
-| | First run | Second run |
-|---|---|---|
-| Result | Three questions | One question |
-| Time | 5 minutes | 7 minutes |
-| Cost | about 25 AI credits | about 49 AI credits |
+| | First run | Second run | Third run |
+|---|---|---|---|
+| Result | Three questions | One question | A requirement with 7 criteria |
+| Time | 5 minutes | 7 minutes | 7 minutes |
+| Cost | about 25 AI credits | about 49 AI credits | about 53 AI credits |
 
 - **It asked when it should.** Both times it left the requirement unwritten. The first question, who needs the information, was the one that everything else depends on. It did not ask about names, settings or wording.
 - **It corrected a wrong answer.** We had answered that the application is never told when BankID ends a login as failed. The agent showed that event listeners already get to know it, with the reason, and asked what we meant. In the first runs, on issue #30, a wrong answer from a maintainer became a criterion.
 - **One suggested answer was wrong.** It built on a failed login result that does not exist when BankID ends the login. A quick "yes" would have sent the requirement in the wrong direction. The skill now says that a suggested answer must be checked in the code like any other claim.
 - **The questions were hard to read** for someone who does not know the code, with names of classes and methods. The skill now asks for the author's own words. Neither change has been tried yet.
+
+The requirement from the third run follows the answers, and what it says about today's events matches the code. It is still not ready for Gate 1:
+
+- **It contradicts issue #41,** which was approved at Gate 1 before. Issue #41 gives three failed hint codes their own values and messages. The new requirement says that the same three stay `Unknown` and keep today's message. The agent did not mention issue #41. The skill only asked for issues about the same need. It now also asks for open issues that touch the same values, and for criteria that say what the change does not affect instead of how things are today.
+- **One reason was wrong.** It says that adding the missing hint codes would change what the user sees. It would not, since a code without a message of its own gets the general one. The skill now says that a reason is a claim like any other.
+- **The risk was too low.** It says medium, but the change touches the login handler and the login flow, which the policy file sets to high. The skill now tells the agent to read that file.
+
+We did not correct the requirement by hand. The purpose of the trial is an agent that gets this right, not a finished issue #46. The three changes have not been tried yet.
+
 **Exit:** issue #36, which replaces #34, #30 and #11, is taken through intake and reaches at least the coverage of upstream #576.
 
 ### Phase 3: Build and Gate 3
