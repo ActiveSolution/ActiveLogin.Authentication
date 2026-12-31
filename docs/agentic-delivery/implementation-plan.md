@@ -680,7 +680,8 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) Run the reworked intake on issue #34, a copy of #30, and compare with the first result and with upstream #576. Better, but not ready for Gate 1. Results below
 - [x] (2026-12-30) Run intake with high reasoning effort, on issue #36, which is a new copy of the same request. Results below
 - [x] (2026-12-30) Gate 1 approved for the request, first on issue #36 and then on #41, a new copy that tests the whole flow. The earlier copies (#11, #30, #34 and #36) have been deleted, so their numbers in this plan no longer lead anywhere
-- [ ] Try intake on a new and less complete request, to see that it asks when it should
+- [x] (2026-12-31) Try intake on a new and less complete request, issue #46, to see that it asks when it should. It does. Results below
+- [ ] Answer the last question on issue #46 and see that the requirement that follows is good enough for Gate 1
 - [x] (2026-12-30) Policy file with the lowest risk level per path, and the test that keeps the high-risk list complete (8.2, D-35)
 - [x] (2026-12-30) Design workflow, `solution-design` skill and decision record template (D-33). Tried locally, not yet on GitHub
 - [x] (2026-12-30) High-risk designs are approved on the issue, like medium risk (D-34)
@@ -752,6 +753,18 @@ The agent made 7 lookups, against about 20 in the local trials with Sonnet. It d
 - **Still wrong:** one criterion includes a change to `docs/context/`, which the guardrails say must be a change of its own. Another promises that orders in progress survive an upgrade, which makes the change harder than it needs to be.
 - **Not a fair comparison:** the agent also read issue #30 and followed the decisions there. That is what it should do, but it means that some of the improvement does not come from the higher effort.
 
+**Trial with an incomplete request (2026-12-31).** We wrote a deliberately vague request, issue #46: when a login fails, it is hard to know why, and there should be better information. It can mean what the person logging in sees, or what the people who run the service get to know. Two runs, with a maintainer's answers in between.
+
+| | First run | Second run |
+|---|---|---|
+| Result | Three questions | One question |
+| Time | 5 minutes | 7 minutes |
+| Cost | about 25 AI credits | about 49 AI credits |
+
+- **It asked when it should.** Both times it left the requirement unwritten. The first question, who needs the information, was the one that everything else depends on. It did not ask about names, settings or wording.
+- **It corrected a wrong answer.** We had answered that the application is never told when BankID ends a login as failed. The agent showed that event listeners already get to know it, with the reason, and asked what we meant. In the first runs, on issue #30, a wrong answer from a maintainer became a criterion.
+- **One suggested answer was wrong.** It built on a failed login result that does not exist when BankID ends the login. A quick "yes" would have sent the requirement in the wrong direction. The skill now says that a suggested answer must be checked in the code like any other claim.
+- **The questions were hard to read** for someone who does not know the code, with names of classes and methods. The skill now asks for the author's own words. Neither change has been tried yet.
 **Exit:** issue #36, which replaces #34, #30 and #11, is taken through intake and reaches at least the coverage of upstream #576.
 
 ### Phase 3: Build and Gate 3

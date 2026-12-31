@@ -36,7 +36,9 @@ Otherwise, do as the most similar feature does today. **Assume the complete feat
 
 Never ask about these, and do not list them under *To confirm*. They follow from the code or a guardrail, or belong to the design: names, where a setting is placed, how the public API is extended, what the simulated environment does, how errors are reported, the wording of BankID's messages, and tests.
 
-When you do ask: at most three questions in a round and at most two rounds, the most important first. Ask about the need, not about classes and methods. Give a suggested answer that follows the rules in the request, so that the reply can be "yes".
+When you do ask: at most three questions in a round and at most two rounds, the most important first. Ask about the need, in words that the author would use, and leave out names of classes and methods. Give a suggested answer that follows the rules in the request, so that the reply can be "yes".
+
+**A suggested answer is also a claim.** A "yes" to a wrong one sends the whole requirement in the wrong direction. If it says how something works today or what is missing, first follow it in the code from start to end, also through the browser client. Do not suggest what the author has experienced. Ask for an example instead.
 
 ## Think through these before you write
 
