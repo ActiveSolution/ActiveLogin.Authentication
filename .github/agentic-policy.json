@@ -1,0 +1,115 @@
+{
+  "about": [
+    "The lowest risk level a change can have, decided by the files it changes. People and agents can raise the level, never lower it.",
+    "The highest level that matches any changed file applies. A file that matches nothing gets the default level.",
+    "In a path, * matches within one folder and ** matches any number of folders. Upper and lower case are the same.",
+    "build/test-policy.ps1 checks this file. Changes to it need a maintainer's decision."
+  ],
+  "risk": {
+    "default": "medium",
+    "floors": [
+      {
+        "level": "high",
+        "reason": "Certificates, TLS and which BankID environment is used",
+        "paths": [
+          "src/ActiveLogin.Authentication.BankId.Api/BankIdUrls.cs",
+          "src/ActiveLogin.Authentication.BankId.Core/*.cs",
+          "src/ActiveLogin.Authentication.BankId.AspNetCore/*.cs",
+          "src/ActiveLogin.Authentication.BankId.AzureKeyVault/**",
+          "src/**/Certificate*/**",
+          "src/**/Cryptography/**",
+          "src/**/BankIdResources/**"
+        ]
+      },
+      {
+        "level": "high",
+        "reason": "Cookies, state and data protection",
+        "paths": [
+          "src/**/Cookies/**",
+          "src/**/DataProtection/**",
+          "src/**/StateHandling/**",
+          "src/**/UserContext/**"
+        ]
+      },
+      {
+        "level": "high",
+        "reason": "Entry points for login, signing and payment, and the identity that the application gets",
+        "paths": [
+          "src/**/Controllers/**",
+          "src/**/Auth/**",
+          "src/**/Sign/**",
+          "src/**/Payment/**",
+          "src/**/ClaimsTransformation/**"
+        ]
+      },
+      {
+        "level": "high",
+        "reason": "What BankID is asked to check, and the secret behind the QR code",
+        "paths": [
+          "src/**/Flow/**",
+          "src/**/Requirements/**",
+          "src/**/Models/*Requirement.cs",
+          "src/**/Qr/**"
+        ]
+      },
+      {
+        "level": "high",
+        "reason": "Opening the BankID app and returning from it, which only a person with a phone can check",
+        "paths": [
+          "src/**/Launcher/**",
+          "src/**/SupportedDevice/**",
+          "src/**/Client/**",
+          "src/ActiveLogin.Authentication.BankId.UAParser/**"
+        ]
+      },
+      {
+        "level": "high",
+        "reason": "Dependencies, build and compatibility",
+        "paths": [
+          "**/*.csproj",
+          "**/Directory.Build.props",
+          "global.json",
+          "build/**",
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "level": "high",
+        "reason": "The process itself: workflows, policy, instructions to agents and decisions",
+        "paths": [
+          ".github/**",
+          "**/AGENTS.md",
+          "**/CLAUDE.md",
+          "docs/context/**",
+          "docs/decisions/**",
+          "docs/agentic-delivery/**"
+        ]
+      },
+      {
+        "level": "high",
+        "reason": "Files that do not exist today, but would accept a break in the public API, change dependencies or instruct agents",
+        "mayBeMissing": true,
+        "paths": [
+          "**/CompatibilitySuppressions.xml",
+          "**/Directory.Build.targets",
+          "**/Directory.Packages.props",
+          "**/nuget.config",
+          "**/packages.lock.json",
+          "**/package.json",
+          "**/package-lock.json",
+          ".claude/**",
+          "**/.mcp.json"
+        ]
+      },
+      {
+        "level": "low",
+        "reason": "Cannot affect applications that use the packages",
+        "paths": [
+          "docs/articles/**",
+          "samples/**",
+          "test/**"
+        ]
+      }
+    ]
+  }
+}

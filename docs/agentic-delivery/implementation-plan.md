@@ -457,46 +457,17 @@ GitHub supports level 3 directly. Since October 2026, Copilot's approval can cou
 
 ### 8.2 Policy file
 
-`.github/agentic-policy.yml` is the single source for who may approve what. Illustration:
+[`.github/agentic-policy.json`](../../.github/agentic-policy.json) is the single source for who may approve what. Today it has the lowest risk level per path (D-35):
+
+- **High:** certificates and TLS, cookies and state, the entry points for login, signing and payment, what BankID is asked to check, app launch, dependencies and build, and the process itself. The file gives the reason for each group.
+- **Low:** `docs/articles/`, `samples/` and `test/`, except project files and instructions to agents.
+- **Medium:** everything else.
+
+The highest level that matches any changed file applies. Nothing uses the file yet. The policy check in Phase 3 will read it.
+
+The autonomy levels are added together with the policy check, since nothing would read them before that. Illustration:
 
 ```yaml
-risk_floor:
-  # The highest matching level wins
-  high:
-    # Certificates, TLS and environments
-    - "src/ActiveLogin.Authentication.BankId.Core/*.cs"          # BankIdBuilder.cs, IBankIdBuilderExtensions.cs, ...
-    - "src/ActiveLogin.Authentication.BankId.AspNetCore/*.cs"
-    - "src/ActiveLogin.Authentication.BankId.AzureKeyVault/**"
-    - "src/**/Certificate*/**"
-    - "src/**/Cryptography/**"
-    - "src/**/BankIdResources/**"                                # bundled root and test certificates
-    # Cookies, state and data protection
-    - "src/**/Cookies/**"
-    - "src/**/DataProtection/**"
-    - "src/**/StateHandling/**"
-    - "src/**/UserContext/**"                                    # device cookies
-    # Login, sign and payment entry points
-    - "src/**/Controllers/**"
-    - "src/**/Auth/**"
-    - "src/**/Sign/**"
-    - "src/**/Payment/**"
-    # App launch
-    - "src/**/Launcher/**"
-    # Dependencies and build
-    - "**/*.csproj"
-    - "**/Directory.Build.props"
-    - "**/CompatibilitySuppressions.xml"                         # accepts a break in the public API
-    - "global.json"
-    - "build/**"
-    # The process itself
-    - ".github/**"
-    - "AGENTS.md"
-    - "CLAUDE.md"
-    - "docs/context/**"
-    - "docs/decisions/**"
-    - "docs/agentic-delivery/**"
-  low:  ["docs/articles/**", "samples/**", "test/**"]
-  default: medium
 autonomy:            # level per change type and gate
   default:           { ready: 1, design: 1, pull_request: 1, release: 1 }
   user-docs:         { ready: 1, design: 1, pull_request: 3, release: 1 }   # only docs/articles/**
@@ -506,7 +477,13 @@ maximum:
   release:           2
 ```
 
-**Keeping the list complete.** A path list goes stale when code moves. A small test therefore searches `src/` for security-sensitive calls (TLS and certificate settings, cookies, data protection, antiforgery) and fails if a file that uses them is not covered by `high`.
+**Keeping the list complete.** A path list goes stale when code moves. `build/test-policy.ps1` therefore runs in `verify.ps1`, and fails if:
+
+- a file in `src/` uses security-sensitive code, such as TLS and certificate settings, cookies, data protection or antiforgery, but does not have high risk,
+- a path no longer matches any file,
+- one of about 20 example files does not get the expected level.
+
+The search knows only the code patterns that we have listed. New kinds of sensitive code, and a path that is removed on purpose, must be noticed by the person who approves the change.
 
 ### 8.3 Moving up and down
 
@@ -625,6 +602,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-32 | Intake uses Claude Sonnet with high reasoning effort, and a limit of 200 AI credits per run | Decided (2026-12-30) by the project owner, after ten local trials on the request in issue #30. High effort was added the same day, after the run on issue #34 | Everything after Gate 1 builds on the requirement, so a weak one costs more than the run. Seven of eight trials with Claude Haiku had serious faults, and neither of the two with Sonnet. The workflow names `sonnet` without a version, so it follows the newest one in our Copilot plan. Without a set effort, the agent looked up too little and wrote a wrong claim. The safety check keeps its small model | *Let GitHub choose:* about a tenth of the cost, but it picks the cheapest model. *GitHub's balanced or robust level:* may choose a good model, but not the same one each time, and we have not tried it | Measured cost is much higher than estimated, or a cheaper model passes the same trials |
 | D-33 | The design workflow starts when a maintainer approves the requirement, or with `/design`. For high risk in `src/`, the workflow puts the decision record on a branch, and a person opens the PR. It uses the same model as intake (D-32), with higher limits: 300 AI credits and 25 minutes per run, and 1,000 credits per day | Proposed (2026-12-30). The part about high risk is replaced by D-34 | Gate 1 is already a person's decision, so nobody needs to ask for the next step. Low risk is skipped and only maintainers can start it, which limits the cost. Workflows may not open PRs in this repo, which also stops them from approving any, and a PR opened by a person starts the build | *Only `/design`:* one more thing to remember for every issue. *gh-aw's built-in pull request:* it is blocked here, and would create an extra public issue each time. *Let workflows open PRs:* the same setting also lets them approve PRs. *The whole record as a comment:* a person would have to copy it | Runs that nobody needed, or designs that are often sent back |
 | D-34 | Every design is approved in a comment on the issue, also for high risk in `src/`. The PR that builds it adds the approved design as a decision record. Replaces the part of D-33 about high risk | Decided (2026-12-30) by the project owner | A maintainer had to find a branch, open a PR, merge it and set a label for one decision, and the discussion was split between the issue and the PR. Now it is one label in one place. The record reaches `main` together with the code it describes, and the workflow no longer needs write access to the code | *Keep D-33:* gives comments line by line, and an approved text that is harder to change, but takes four steps. *Let a GitHub App open the PR, and set the label when it is merged:* fewer steps, but one more identity to manage, and the discussion is still split | Several maintainers review designs in detail and miss comments line by line, or records often differ from the approved design |
+| D-35 | The policy file is JSON, and gives a reason for each group of paths. It has more high-risk paths than the first draft of this plan: the flow to BankID, requirements, QR code, claims, device detection and the browser client | Proposed (2026-12-30) | PowerShell, Node and .NET read JSON without a new dependency. JSON has no comments, so the reasons are part of the data. The added paths are areas that the guardrails or the intake skill already call high risk | *YAML:* easier to read, but needs a package or our own parser in the script. *All of `src/` as high:* simpler, but texts and models would need two approvals and a decision record | The floor is often wrong, or the file gets hard to maintain |
 
 ---
 
@@ -702,7 +680,7 @@ Each phase ends with something that can be shown. A phase starts when the previo
 - [x] (2026-12-30) Run intake with high reasoning effort, on issue #36, which is a new copy of the same request. Results below
 - [ ] Correct two criteria on issue #36, decide on Gate 1, and close issue #30 as a duplicate
 - [ ] Try intake on a new and less complete request, to see that it asks when it should
-- [ ] Policy file with risk floors, and the test that keeps the high-risk list complete (8.2)
+- [x] (2026-12-30) Policy file with the lowest risk level per path, and the test that keeps the high-risk list complete (8.2, D-35)
 - [x] (2026-12-30) Design workflow, `solution-design` skill and decision record template (D-33). Tried locally, not yet on GitHub
 - [x] (2026-12-30) High-risk designs are approved on the issue, like medium risk (D-34)
 - [x] (2026-12-30) First real run of the design workflow, on issue #36. Results below
