@@ -289,7 +289,9 @@ When Gate 2 passes, the issue is assigned to Copilot cloud agent. It works on it
 | AC1 | Requirement_Tests.FaceOnly_Throws | pass |
 ```
 
-If the agent cannot meet a criterion, it says so in the table and stops. It must not change the criterion.
+The result is *pass*, *not met* or *needs a person*. If the agent cannot meet a criterion, it says so in the table and stops. It must not change the criterion.
+
+The instructions are in the custom agent [`implementer`](../../.github/agents/implementer.md), and the [pull request template](../../.github/pull_request_template.md) has the same headings for people and agents. The agent first checks that the issue has the gates it needs, and does not build without them. That is an instruction and not a control: the assignment in Phase 3 starts the agent only after the gates, and the policy check in 6.4 is what blocks the merge.
 
 ### 6.4 Review and Gate 3: Pull request
 
@@ -315,7 +317,7 @@ If the agent cannot meet a criterion, it says so in the table and stops. It must
 
 **Policy check.** One custom script, run as a required check. It reads the policy file **from `main`, never from the PR**, and verifies:
 
-- the PR links to an issue with the gates approved that this kind of PR needs (table below). It compares the fingerprints with the current requirement and design itself, and does not rely on the labels alone. The fingerprints come with the gate guard in Phase 5, so until then it reads the labels only (6.1),
+- the PR links to an issue with the gates approved that this kind of PR needs (table below). A PR that only builds a part of an issue says `Part of #`, which GitHub does not count as a link, so the check must read the text as well. It compares the fingerprints with the current requirement and design itself, and does not rely on the labels alone. The fingerprints come with the gate guard in Phase 5, so until then it reads the labels only (6.1),
 - the risk level from the changed files, and the right number of approvals for it,
 - that the acceptance verdict passes **and belongs to the current version**: the verdict states the commit it reviewed and the version of the approved requirement, and both must match the PR's latest commit and the issue as approved. A verdict on an earlier version counts as missing,
 - that agent approval is only counted where the policy allows it.
@@ -427,7 +429,7 @@ Package validation is set in `src/Directory.Build.props`, so it also runs every 
 | 2 | No unintended API break | .NET package validation against the last release | In `verify.ps1` and `Build`. All seven packages pass against 13.0.0; PR #14 fails, although all its unit tests pass |
 | 3 | Login, sign and payment work in a browser | Playwright with simulated BankID | In `verify.ps1` and `Build`. 19 tests: success on same and other device, cancel, failed order and error at start for each flow, plus QR code, retry and Swedish text |
 | 4 | The change adds no new quality problems | GitHub Code Quality | Required for `main`. GitHub runs it on PRs and on `main`, so it is not part of `verify.ps1`. The agent gets the findings through the failure loop in 6.4 |
-| 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | To be built |
+| 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | The table is in the pull request template. The reviewer is to be built |
 
 **What agents cannot verify:** switching to the BankID app on real phones, and behaviour of the live BankID service. Changes in those areas get the label `needs-device-check` and a checklist for a person. Once a release runs on the demo site (section 6.6), that is a good place for a person to repeat the check on real phones.
 
@@ -779,7 +781,8 @@ We did not correct the requirement by hand. The purpose of the trial is an agent
 
 ### Phase 3: Build and Gate 3
 
-- [ ] Implementer agent profile and PR template with evidence table. For high risk in `src/`, the profile says how to add the approved design as a decision record (6.2)
+- [x] (2026-12-31) Implementer agent profile and PR template with evidence table. For high risk in `src/`, the profile says how to add the approved design as a decision record (6.2)
+- [ ] Try the implementer on GitHub with a small approved issue. See that Copilot uses the headings of the PR template, since GitHub does not document that it does, and that it can read the labels and the design comment
 - [ ] Assignment to Copilot when Gate 2 passes, with the model chosen from the complexity label (S5). First create the token as described in 9.2, or use the machine account, and answer S6
 - [ ] Upload code coverage from the `Build` workflow to Code Quality, for the metrics (9.4) and the criteria in 8.3. Decide whether a drop should block a PR. That rule does not wait for the upload, so the job that uploads must be required too
 - [ ] Acceptance reviewer workflow
