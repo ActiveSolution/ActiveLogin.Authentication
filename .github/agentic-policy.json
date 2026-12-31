@@ -12,6 +12,7 @@
         "level": "high",
         "reason": "Certificates, TLS and which BankID environment is used",
         "paths": [
+          "src/ActiveLogin.Authentication.BankId.Api/BankIdUrls.cs",
           "src/ActiveLogin.Authentication.BankId.Core/*.cs",
           "src/ActiveLogin.Authentication.BankId.AspNetCore/*.cs",
           "src/ActiveLogin.Authentication.BankId.AzureKeyVault/**",
