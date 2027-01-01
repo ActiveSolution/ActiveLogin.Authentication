@@ -51,6 +51,8 @@ The evidence table has one row for **every** criterion in the requirement, with 
 | AC2 | No test. The text for RFA24 is missing | not met |
 | AC3 | Open the app on an iPhone and log in | needs a person |
 
+Name each test by its class and method, as in AC1, so that a person can find it. If a criterion already worked before your change, write that in its row.
+
 - **pass:** you ran it on the last commit and saw it pass. Never write it for something that you have only read or expect to work. A test of something similar does not count. If the criterion is about an example in the documentation, run that very example, for instance in a small program outside the repository.
 - **not met:** it is not built, or does not work. Say why.
 - **needs a person:** it is built, but you cannot check it. Say exactly what the person should do and what they should see.

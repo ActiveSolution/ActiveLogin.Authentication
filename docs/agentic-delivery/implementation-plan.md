@@ -784,7 +784,7 @@ We did not correct the requirement by hand. The purpose of the trial is an agent
 
 - [x] (2026-12-31) Implementer agent profile and PR template with evidence table. For high risk in `src/`, the profile says how to add the approved design as a decision record (6.2)
 - [x] (2027-01-01) Try the implementer on GitHub with a small approved issue (#50, results below)
-- [ ] Try the implementer on an issue with an approved design that changes code. See that it finds the design comment, builds it step by step with the test first, and is strict about its evidence. Close the pull request afterwards (D-37)
+- [x] (2027-01-01) Try the implementer on an issue with an approved design that changes code (#53, results below)
 - [ ] Assignment to Copilot when Gate 2 passes, with the model chosen from the complexity label (S5). First create the token as described in 9.2, or use the machine account, and answer S6
 - [ ] Upload code coverage from the `Build` workflow to Code Quality, for the metrics (9.4) and the criteria in 8.3. Decide whether a drop should block a PR. That rule does not wait for the upload, so the job that uploads must be required too
 - [ ] Acceptance reviewer workflow
@@ -807,7 +807,26 @@ Claude Code set `gate/ready-approved`, since the project owner asked it to for t
 
 We closed #51 without merging it, although the correction is right (D-37).
 
-None of the changes to the agents has been tried yet. The trial was an easy case, without a design and without code.
+The trial was an easy case, without a design and without code.
+
+**Second trial of the implementer (2027-01-01).** Issue #53 reports a real bug: after a failed login in the simulated environment, the next login is refused. It has medium risk, so it went through both gates. Claude Code wrote the issue. The project owner approved it at both gates, and set the first label. Claude Code set the second one at their request.
+
+| | Intake | Design | Implementer |
+|---|---|---|---|
+| Result | 5 criteria, no questions, risk medium | A small change, with a test for each criterion | Draft pull request #54, with one changed line of code, 9 new test cases and one changed paragraph of documentation |
+| Time | 5 minutes | 5 minutes | 8 minutes |
+| Cost | About 26 AI credits | About 29 AI credits | Not shown in the log |
+| Model | Claude Sonnet, high effort | Claude Sonnet | Chosen by GitHub: mostly GPT-6.1 Terra |
+
+- **It followed the design and the order of work.** It read the issue and its comments, wrote the tests, ran them, changed the code and ran them again. After the last commit it ran the full `verify.ps1`.
+- **The tests are good.** We ran them ourselves. With the old code, the seven that show the bug fail for the right reason. With the change, all pass. The other two check behaviour that should stay the same.
+- **It was more honest about what it had not verified.** It asked a person to try a second login in the browser, and said that it had not checked app launch or the live BankID service.
+- **The evidence was hard to follow.** The table described the tests without naming them, and did not say that AC3 and AC4 worked before the change too. The profile asked for the second, but showed the first only in an example. It now asks for both next to each other.
+- **The design agent wrote a local address as `localhost:5000`,** as it is now told to, and nothing was removed.
+
+We closed #54 without merging it, so the bug remains (D-37).
+
+Not tried yet: an issue that several pull requests share, high risk with a decision record, an issue where the implementer should stop, and the newest change to the profile.
 
 **Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when there is no decision record for its issue or parent issue.
 
