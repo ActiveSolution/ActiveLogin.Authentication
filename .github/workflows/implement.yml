@@ -1,0 +1,125 @@
+name: Implement
+
+# Starts the implementer (.github/agents/implementer.md) when a maintainer has approved an issue for building.
+# There is no AI in this workflow. The rules are fixed, and the text of the issue is never passed on.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: implement-${{ github.event.issue.number }}-${{ github.event.label.name }}
+
+jobs:
+  check:
+    name: Check the gates
+    # Low risk has no design, so there the approved requirement is enough.
+    if: >-
+      github.event.label.name == 'gate/design-approved'
+      || (github.event.label.name == 'gate/ready-approved' && contains(github.event.issue.labels.*.name, 'risk/low'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      prompt: ${{ steps.check.outputs.prompt }}
+    steps:
+      - name: Check the gates
+        id: check
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const repo = context.repo;
+            const issue_number = context.payload.issue.number;
+            const sender = context.payload.sender;
+            const MARKER = '<!-- design:proposal -->';
+            const stop = async reason => {
+              await github.rest.issues.createComment({ ...repo, issue_number, body: `**The implementer was not started.** ${reason}` });
+              core.setFailed(reason);
+            };
+
+            // A gate is a maintainer's decision, but people with less access can also set labels.
+            const { data: access } = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username: sender.login });
+            if (sender.type !== 'User' || !['admin', 'maintain'].includes(access.role_name)) {
+              return stop('The label must be set by a maintainer.');
+            }
+
+            // Read the issue again. It may have changed since the label was set.
+            const { data: issue } = await github.rest.issues.get({ ...repo, issue_number });
+            const labels = issue.labels.map(label => (typeof label === 'string' ? label : label.name));
+            const risks = labels.filter(label => label.startsWith('risk/'));
+            if (issue.state !== 'open') return stop('The issue is closed.');
+            if (!labels.includes('gate/ready-approved')) return stop('The requirement is not approved. It needs the label `gate/ready-approved`.');
+            if (risks.length !== 1 || !['risk/low', 'risk/medium', 'risk/high'].includes(risks[0])) return stop('The issue must have exactly one risk level.');
+            if (labels.includes('complexity/high')) return stop('An issue with `complexity/high` must be split or led by a person.');
+            if (labels.includes('needs-human')) return stop('The issue has the label `needs-human`.');
+
+            let design = '';
+            if (risks[0] !== 'risk/low') {
+              if (!labels.includes('gate/design-approved')) return stop('The design is not approved. It needs the label `gate/design-approved`.');
+              const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number, per_page: 100 });
+              const approved = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(MARKER)).pop();
+              if (!approved) return stop('There is no proposed design on the issue.');
+              // The time of the newest approval. Nobody has approved a design that was written or edited after it.
+              const events = await github.paginate(github.rest.issues.listEvents, { ...repo, issue_number, per_page: 100 });
+              const approval = events.filter(event => event.event === 'labeled' && event.label?.name === 'gate/design-approved').pop();
+              if (!approval || Date.parse(approved.updated_at) > Date.parse(approval.created_at)) {
+                return stop('The design was changed after it was approved. Read it again, then remove the label and set it again.');
+              }
+              design = ` The approved design is the comment ${approved.html_url}.`;
+            }
+
+            const { repository } = await github.graphql(
+              `query($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  issue(number: $number) { closedByPullRequestsReferences(first: 1, includeClosedPrs: false) { nodes { number } } }
+                }
+              }`, { ...repo, number: issue_number });
+            const open = repository.issue.closedByPullRequestsReferences.nodes[0];
+            if (open) return stop(`Pull request #${open.number} already builds this issue.`);
+
+            core.setOutput('prompt', `Build issue #${issue_number} in this repository.${design} Write "Fixes #${issue_number}" in the pull request if it finishes the issue.`);
+
+  start:
+    name: Start the implementer
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only workflows on main can use this environment, so a changed workflow on a branch cannot read the token.
+    environment:
+      name: implementer
+      deployment: false
+    permissions:
+      issues: write
+    steps:
+      - name: Start the implementer
+        id: start
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_TASKS_TOKEN }}
+          PROMPT: ${{ needs.check.outputs.prompt }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The environment 'implementer' has no secret with the name AGENT_TASKS_TOKEN."
+            exit 1
+          fi
+          url=$(gh api "agents/repos/$GITHUB_REPOSITORY/tasks" --method POST \
+            -f prompt="$PROMPT" -f custom_agent=implementer -f base_ref=main -F create_pull_request=true --jq .html_url)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Tell people what happened
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          TASK: ${{ steps.start.outputs.url }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$TASK" ]; then
+            text="The implementer has started. Follow [its work]($TASK). It opens a draft pull request."
+          else
+            text="**The implementer was not started.** See the [workflow run]($RUN) for the reason."
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --method POST -f body="$text" --silent
