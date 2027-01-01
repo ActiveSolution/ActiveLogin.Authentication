@@ -103,22 +103,24 @@ jobs:
             const agents = getOctokit(process.env.AGENT_TASKS_TOKEN);
             const stop = reason => { core.setOutput('reason', reason); core.setFailed(reason); };
 
-            // The comment that the step below wrote when it last started the implementer on this issue.
+            // Every time the implementer starts, the step below writes a comment with its task. Check all of them.
             const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: context.payload.issue.number, per_page: 100 });
-            const last = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith('<!-- implementer:task -->')).pop();
-            const task_id = last?.body.match(/\/tasks\/([0-9a-f-]{36})\b/)?.[1];
-            if (task_id) {
+            const started = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith('<!-- implementer:task -->'));
+            const ids = [];
+            for (const comment of started) {
+              const task_id = comment.body.match(/\/tasks\/([0-9a-f-]{36})\b/)?.[1];
               const { data: task } = await agents.request('GET /agents/repos/{owner}/{repo}/tasks/{task_id}', { ...repo, task_id })
                 .catch(error => { if (error.status === 404) return { data: null }; throw error; });
-              if (task && !task.archived_at && !['completed', 'failed', 'timed_out', 'cancelled'].includes(task.state)) {
+              if (!task) return stop(`GitHub cannot find [an earlier task](${comment.html_url}). Check that it left no open pull request. Then delete that comment and set the label again.`);
+              if (!task.archived_at && !['completed', 'failed', 'timed_out', 'cancelled'].includes(task.state)) {
                 return stop(`[Earlier work on this issue](${task.html_url}) is not finished. Wait for it, or stop it, before you set the label again.`);
               }
-              // The agent's pull request may have lost the text that links it to the issue, so look for the pull request itself.
-              const ids = (task?.artifacts ?? []).filter(artifact => artifact.type === 'pull').map(artifact => artifact.data.id);
-              const pulls = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
-              const open = pulls.find(pull => ids.includes(pull.id));
-              if (open) return stop(`Pull request #${open.number}, from earlier work on this issue, is still open.`);
+              ids.push(...(task.artifacts ?? []).filter(artifact => artifact.type === 'pull').map(artifact => artifact.data.id));
             }
+            // The agent's pull request may have lost the text that links it to the issue, so look for the pull request itself.
+            const pulls = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
+            const open = pulls.find(pull => ids.includes(pull.id));
+            if (open) return stop(`Pull request #${open.number}, from earlier work on this issue, is still open.`);
 
             const { data: task } = await agents.request('POST /agents/repos/{owner}/{repo}/tasks', {
               ...repo, prompt: process.env.PROMPT, custom_agent: 'implementer', base_ref: 'main', create_pull_request: true,
