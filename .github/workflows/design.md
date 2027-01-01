@@ -97,7 +97,7 @@ safe-outputs:
           id: save
           uses: actions/github-script@v9.0.0
           env:
-            GH_AW_ALLOWED_DOMAINS: github.com,docs.github.com,developers.bankid.com,www.bankid.com,docs.activelogin.net,learn.microsoft.com
+            GH_AW_ALLOWED_DOMAINS: github.com,docs.github.com,*.bankid.com,*.activelogin.net,learn.microsoft.com
           with:
             script: |
               const fs = require('node:fs');

@@ -782,11 +782,29 @@ We did not correct the requirement by hand. The purpose of the trial is an agent
 ### Phase 3: Build and Gate 3
 
 - [x] (2026-12-31) Implementer agent profile and PR template with evidence table. For high risk in `src/`, the profile says how to add the approved design as a decision record (6.2)
-- [ ] Try the implementer on GitHub with a small approved issue. See that Copilot uses the headings of the PR template, since GitHub does not document that it does, and that it can read the labels and the design comment
+- [x] (2027-01-01) Try the implementer on GitHub with a small approved issue (#50, results below)
+- [ ] Try the implementer on an issue with an approved design that changes code. See that it finds the design comment, builds it step by step with the test first, and is strict about its evidence
 - [ ] Assignment to Copilot when Gate 2 passes, with the model chosen from the complexity label (S5). First create the token as described in 9.2, or use the machine account, and answer S6
 - [ ] Upload code coverage from the `Build` workflow to Code Quality, for the metrics (9.4) and the criteria in 8.3. Decide whether a drop should block a PR. That rule does not wait for the upload, so the job that uploads must be required too
 - [ ] Acceptance reviewer workflow
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
+
+**First trial of the implementer (2027-01-01).** Issue #50 asks for corrections of a few errors in `docs/articles/bankid.md`. It went from a new issue to a draft pull request, #51, in about ten minutes.
+
+| | Intake | Implementer |
+|---|---|---|
+| Result | 4 criteria, no questions, risk low | A draft PR that changes one file, with the evidence table filled in |
+| Time | 5 minutes | 4 minutes |
+| Model | Claude Sonnet, high effort | Chosen by GitHub: GPT-6 Luna |
+
+Claude Code set `gate/ready-approved`, since the project owner asked it to for this issue. That is an exception for the trial. Gate 1 is still a decision for a person.
+
+- **It worked as intended:** Copilot used the `implementer` profile, read the issue and the documents that the profile names, committed the change before it ran the full `verify.ps1`, and used the headings of the PR template. The correction is right: we started a small application with the old example, which failed, and with the new one, which worked.
+- **The evidence was too generous.** One criterion says that an application starts when the example is copied into it. The agent wrote *pass* because existing tests cover the same method, and *Nothing* under *Not verified*, without saying that it had not run the example. The profile now says that a test of something similar does not count.
+- **Intake lost a part of a criterion.** A safety step in GitHub Agentic Workflows removes every address that does not begin with `https://`, also inside code, so `bankid:///` became "(redacted)". We keep the safety step. The agents now write `bankid:`, which it leaves alone. Our own jobs also removed `https://app.bankid.com/`, and now allow the same BankID and ActiveLogin addresses as the rest of the workflow.
+- **Two gaps that Copilot code review found in the profile:** it did not stop at `complexity/high`, and it stopped at a break in the public API or a new dependency even when the approved design names it. Both are corrected.
+
+None of these changes has been tried yet. The trial was an easy case, without a design and without code.
 
 **Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when there is no decision record for its issue or parent issue.
 

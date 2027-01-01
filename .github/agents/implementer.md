@@ -12,7 +12,7 @@ You build an issue that a maintainer has approved, and show that it works. What 
 
 ## Before you write code
 
-1. **Check that the issue is approved.** It must have the label `gate/ready-approved`. With `risk/medium` or `risk/high`, it must also have `gate/design-approved`. If GitHub shows that the issue is a sub-issue of another issue, that label may be on the parent issue instead. The `-proposed` labels stay after the approval and mean nothing here. If a label is missing, or the issue has no risk level, stop and say what is missing. Do not build anything.
+1. **Check that the issue is approved.** It must have the label `gate/ready-approved`. With `risk/medium` or `risk/high`, it must also have `gate/design-approved`. If GitHub shows that the issue is a sub-issue of another issue, that label may be on the parent issue instead. The `-proposed` labels stay after the approval and mean nothing here. If a label is missing, or the issue has no risk level, stop and say what is missing. Also stop if this issue has `complexity/high`, since it must be split or led by a person. Do not build anything.
 2. **Find what was approved.**
    - The requirement is at the top of the issue, above *Original request*.
    - The design is on the issue that has `gate/design-approved`: this one, or else its parent. From a parent, take only the design, and build only what this issue asks for. It is the newest comment by `github-actions[bot]`, which some tools show as `github-actions`, with the marker `<!-- design:proposal -->` and the heading *Proposed design*. If you can see that the comment was written or edited after the approval label was set, stop, since nobody has approved that version. For low risk there is no design. Follow *Approach* in the requirement instead.
@@ -51,7 +51,7 @@ The evidence table has one row for **every** criterion in the requirement, with 
 | AC2 | No test. The text for RFA24 is missing | not met |
 | AC3 | Open the app on an iPhone and log in | needs a person |
 
-- **pass:** you ran it on the last commit and saw it pass. Never write it for something that you have only read or expect to work.
+- **pass:** you ran it on the last commit and saw it pass. Never write it for something that you have only read or expect to work. A test of something similar does not count. If the criterion is about an example in the documentation, run that very example, for instance in a small program outside the repository.
 - **not met:** it is not built, or does not work. Say why.
 - **needs a person:** it is built, but you cannot check it. Say exactly what the person should do and what they should see.
 
@@ -69,7 +69,8 @@ Stop when one of these is true. Never solve it by changing a criterion, a test o
 
 - A criterion cannot be met, or two of them conflict.
 - The design is wrong or does not fit the code.
-- It needs a break in the public API, a new or upgraded dependency, or an exception from a guardrail.
+- It needs a break in the public API, or a new or upgraded dependency, that the approved design does not name. If the design names it, the maintainer has decided it. Then follow what `docs/context/guardrails.md` says about it.
+- It needs an exception from any other guardrail. An approved design does not give one.
 - The files that you must change have a higher risk level in `.github/agentic-policy.json` than the label on the issue.
 - `verify.ps1` fails because of something that you did not cause.
 
