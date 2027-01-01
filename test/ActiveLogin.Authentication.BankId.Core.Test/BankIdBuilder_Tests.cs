@@ -60,6 +60,32 @@ public class BankIdBuilderTests
     }
 
     [Fact]
+    public async Task UseSimulatedEnvironment_AfterFailedOrder__AllowsImmediateRetry()
+    {
+        var services = new ServiceCollection();
+        var builder = new BankIdBuilder(services);
+        builder.UseSimulatedEnvironment(options => options.CollectStates = new List<BankIdSimulatedAppApiClient.CollectState>
+        {
+            new(CollectStatus.Pending, CollectHintCode.OutstandingTransaction),
+            new(CollectStatus.Failed, CollectHintCode.UserCancel)
+        });
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var client = Assert.IsType<BankIdSimulatedAppApiClient>(serviceProvider.GetRequiredService<IBankIdAppApiClient>());
+        client.Delay = TimeSpan.Zero;
+        var first = await client.AuthAsync(new AuthRequest("192.0.2.1"));
+        var pending = await client.CollectAsync(new CollectRequest(first.OrderRef));
+        var failed = await client.CollectAsync(new CollectRequest(first.OrderRef));
+        var second = await client.AuthAsync(new AuthRequest("192.0.2.1"));
+
+        Assert.Equal(CollectStatus.Pending, pending.GetCollectStatus());
+        Assert.Equal(CollectStatus.Failed, failed.GetCollectStatus());
+        Assert.Equal(CollectHintCode.UserCancel, failed.GetCollectHintCode());
+        Assert.False(string.IsNullOrEmpty(second.OrderRef));
+        Assert.NotEqual(first.OrderRef, second.OrderRef);
+    }
+
+    [Fact]
     public void ConfigureHttpClientHandlerForSsl_EnablesTls12AndTls13_ForBothApis()
     {
         var services = new ServiceCollection();
