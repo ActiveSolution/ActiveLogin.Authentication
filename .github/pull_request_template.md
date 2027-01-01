@@ -23,7 +23,10 @@ Result is one of: pass, not met, needs a person.
 
 ## Checks
 
-<!-- Tick what you have done. Write "does not apply" after the rest. -->
+<!--
+Tick only what you have done and seen pass. After each of the others, write one of:
+"does not apply", only if the change does not need it, or "not run" or "failed", and why.
+-->
 
 - [ ] `pwsh ./build/verify.ps1` passes on the last commit
 - [ ] The user documentation in `docs/articles/` is updated
