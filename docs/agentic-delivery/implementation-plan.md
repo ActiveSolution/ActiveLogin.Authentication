@@ -313,7 +313,9 @@ The instructions are in the custom agent [`implementer`](../../.github/agents/im
 - A finding can be dismissed with a reason, by a button on the PR. GitHub documents no API for it, and not who may use the button. Agents must not dismiss findings.
 - Only PRs to `main` are scanned, when they are opened and on each push. A PR first opened against another branch stays blocked after its base is changed to `main`, until the next push.
 
-**Acceptance reviewer.** A gh-aw workflow that did not write the code and preferably uses another model. It reads the approved criteria and the diff, and gives a verdict per criterion with evidence. PR #14 would have been stopped here.
+**Acceptance reviewer.** The workflow [`acceptance.md`](../../.github/workflows/acceptance.md) did not write the code and uses another model than the implementer (D-39). It starts when a PR is opened or marked as ready, unless it is still a draft, and when a maintainer writes `/acceptance` on it. It reads the approved criteria, the design, the diff and the files, and gives each criterion one result with evidence: *pass*, *not met* or *needs a person*. A PR that builds only a part of an issue can also have *not in this pull request*. PR #14 would have been stopped here.
+
+The agent only writes the table. Our own job checks that every criterion has exactly one result, works out the overall result, which is the worst one, and saves it as a comment. If the PR or the requirement changed during the review, nothing is saved. The comment states the commit and a fingerprint of the requirement, for the policy check below. A PR that does not name an approved issue gets no review.
 
 **Policy check.** One custom script, run as a required check. It reads the policy file **from `main`, never from the PR**, and verifies:
 
@@ -429,7 +431,7 @@ Package validation is set in `src/Directory.Build.props`, so it also runs every 
 | 2 | No unintended API break | .NET package validation against the last release | In `verify.ps1` and `Build`. All seven packages pass against 13.0.0; PR #14 fails, although all its unit tests pass |
 | 3 | Login, sign and payment work in a browser | Playwright with simulated BankID | In `verify.ps1` and `Build`. 19 tests: success on same and other device, cancel, failed order and error at start for each flow, plus QR code, retry and Swedish text |
 | 4 | The change adds no new quality problems | GitHub Code Quality | Required for `main`. GitHub runs it on PRs and on `main`, so it is not part of `verify.ps1`. The agent gets the findings through the failure loop in 6.4 |
-| 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | The table is in the pull request template. The reviewer is to be built |
+| 5 | Each acceptance criterion is met | Evidence table, then acceptance reviewer | The table is in the pull request template. The reviewer is written, and gives its verdict as a comment on the PR (D-39) |
 
 **What agents cannot verify:** switching to the BankID app on real phones, and behaviour of the live BankID service. Changes in those areas get the label `needs-device-check` and a checklist for a person. Once a release runs on the demo site (section 6.6), that is a good place for a person to repeat the check on real phones.
 
@@ -608,6 +610,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-36 | The board has a tab for each question a maintainer has, and each tab filters on the labels of the issues. It does not have columns that follow the gates | Decided (2026-12-31) by the project owner | The labels are what the workflows and maintainers use, so the tabs are always right and need no upkeep. GitHub cannot use labels as columns | *Columns that follow the gates:* shows the flow better, but needs a workflow of our own, and a GitHub App or a token stored as a secret. *Move cards by hand:* one more thing to remember, and it would soon be wrong | There are so many issues at once that the tabs do not give an overview |
 | D-37 | Work on the delivery process does not change the library or its user documentation. A trial may end in a pull request, but we close it without merging | Decided (2027-01-01) by the project owner | A trial shows whether the agents and the gates work. It is not a way to deliver changes to the library, and keeping the two apart makes both easier to review | *Merge what a trial produces when it is right:* useful corrections reach `main` sooner, but work on the process then also changes the library | The process is ready to be used for real changes |
 | D-38 | An ordinary workflow starts the implementer through GitHub's API for agent tasks, when a maintainer sets `gate/design-approved`, or `gate/ready-approved` for low risk. GitHub chooses the model | Token that lasts 60 days: decided (2027-01-01) by the project owner, instead of a year as first chosen. The rest: proposed | Nothing in this step needs an AI, and fixed rules can be tested. The token needs one permission, *Agent tasks*, while assigning the issue to Copilot needs write access to code, issues, pull requests and Actions. In both trials, the model that GitHub chose was good enough | *GitHub's built-in automations:* no workflow and no token of our own, but not available in public repositories. *Assign the issue with gh-aw:* the plan until now, and links the issue to the work, but needs the wider token. *Run the implementer in GitHub Actions, like intake and design:* no stored token and nothing to renew, but more code of our own, and a person must open each pull request. *A token for a year:* fewer renewals, but a lost token can be used for longer. *A token that never expires:* the limit would have to be loosened for the whole organization. *Keep starting by hand:* no token, but one more step to remember. *Choose the model from the complexity label:* the plan until now, but one more list to maintain, and nothing shows yet that it is needed | The API is in preview and may change. The implementer does poor work on issues with `complexity/medium`. GitHub opens automations for public repositories |
+| D-39 | The acceptance reviewer starts when a PR is opened or marked as ready, and with `/acceptance`. It does not start on each new commit. It uses Claude Sonnet with high effort, and at most 200 AI credits per run and 1,000 per day. Our own job works out the overall result and saves it as a comment | Proposed (2027-01-02) | A review costs credits, and a PR often gets several commits before it is finished. An old verdict does no harm, since it states its commit and counts as missing on a newer one. Fixed rules can be tested, so the agent does not decide the overall result. The workflow comes from `main` and only reads the files of the PR, so a PR cannot change its own review | *Review every commit:* always up to date, but most of the reviews would be thrown away. *Only `/acceptance`:* simplest and cheapest, but one more step to remember on every PR. *A check on the commit instead of a comment:* looks like a gate, but only the policy check should be one. *Read the PR on GitHub with the agent's own tools:* less code of our own, but the PR could change while the agent reads it | Maintainers often have to write `/acceptance` after a last commit. The verdicts are wrong too often. GitHub blocks `pull_request_target` in public repositories by default, and this workflow with it |
 
 ---
 
@@ -788,7 +791,7 @@ We did not correct the requirement by hand. The purpose of the trial is an agent
 - [x] (2027-01-01) Try the implementer on an issue with an approved design that changes code (#53, results below)
 - [ ] Start the implementer when Gate 2 passes (D-38). The workflow is written, and its rules are tested with simulated issues. The environment `implementer` exists, accepts only `main`, also for admins, and holds the token as `AGENT_TASKS_TOKEN` (9.2). The workflow is on `main`, a test showed that another branch cannot read the token (S6), and it has started the implementer on issue #53. Left: see in the next trial that the pull request keeps its link to the issue
 - [ ] Upload code coverage from the `Build` workflow to Code Quality, for the metrics (9.4) and the criteria in 8.3. Decide whether a drop should block a PR. That rule does not wait for the upload, so the job that uploads must be required too
-- [ ] Acceptance reviewer workflow
+- [ ] Acceptance reviewer workflow (D-39). Written, and tried locally (results below). Left: try it on GitHub once it is on `main`, also on the old PR #14
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
 **First trial of the implementer (2027-01-01).** Issue #50 asks for corrections of a few errors in `docs/articles/bankid.md`. It went from a new issue to a draft pull request, #51, in about ten minutes.
@@ -838,6 +841,20 @@ We closed #54 without merging it, so the bug remains (D-37).
 We closed #57 without merging it (D-37).
 
 Not tried yet: an issue that several pull requests share, high risk with a decision record, and an issue where the implementer should stop.
+
+**Local trials of the acceptance reviewer (2027-01-02).** Claude Sonnet followed the skill on the files of two closed pull requests, with read access only. It was not told what we expected.
+
+| | PR #57, complete | Old PR #14, incomplete |
+|---|---|---|
+| Requirement | Issue #53, 5 criteria | Issue #41, 8 criteria |
+| Result | *Pass* on all 5 | *Not met* on 7, *pass* on 1 |
+| Time | Less than a minute | Less than a minute |
+
+- **It finds missing scope.** For PR #14 it says that step-up cannot be chosen in any of the three flows, that no rule stops a wrong combination, and that the result, messages and documentation are missing. The one criterion that passed says that nothing changes without step-up. It also noticed that the PR breaks the public API and does not follow the design.
+- **The evidence can be followed.** We looked up every test it named for PR #57, and all of them exist.
+- **The rules around the agent** were tested with simulated pull requests, and the part that collects the files also with PRs #14, #54 and #57.
+
+Neither pull request names its issue, so the trials were told which one to use. On GitHub, both would get the answer that an issue is missing. Requirement and design for #41 were written after PR #14, so the trial shows what the reviewer finds and is no judgment of that work. We have not seen it run on GitHub, and do not know what a review costs there.
 
 **Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when there is no decision record for its issue or parent issue.
 
