@@ -18,3 +18,5 @@ pre-agent-steps:
 ---
 
 You have no web access, but BankID's API file is in `bankid-openapi.yaml` in the root of the repository. It has every request, response and hint code, and the number of the message that BankID recommends for most codes, such as RFA24. The texts of the messages are not in it. It is about 4,000 lines, so search it with `grep` and read the lines around what you find. If the file is missing, say so in the text that you hand in. Do not state facts about BankID that you cannot find there or in this repository.
+
+A safety step removes every address that does not begin with `https://` from what you hand in, also inside code, and leaves a hole in the sentence. So write the scheme that opens the BankID app as `bankid:`, without slashes, and a local address as `localhost:5000`.

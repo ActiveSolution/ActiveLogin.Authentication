@@ -606,6 +606,7 @@ A weekly workflow collects these from the GitHub API and `gh aw logs` and publis
 | D-34 | Every design is approved in a comment on the issue, also for high risk in `src/`. The PR that builds it adds the approved design as a decision record. Replaces the part of D-33 about high risk | Decided (2026-12-30) by the project owner | A maintainer had to find a branch, open a PR, merge it and set a label for one decision, and the discussion was split between the issue and the PR. Now it is one label in one place. The record reaches `main` together with the code it describes, and the workflow no longer needs write access to the code | *Keep D-33:* gives comments line by line, and an approved text that is harder to change, but takes four steps. *Let a GitHub App open the PR, and set the label when it is merged:* fewer steps, but one more identity to manage, and the discussion is still split | Several maintainers review designs in detail and miss comments line by line, or records often differ from the approved design |
 | D-35 | The policy file is JSON, and gives a reason for each group of paths. It has more high-risk paths than the first draft of this plan: the flow to BankID, requirements, QR code, claims, device detection and the browser client | Decided (2026-12-31) by the project owner, with PR #44 | PowerShell, Node and .NET read JSON without a new dependency. JSON has no comments, so the reasons are part of the data. The added paths are areas that the guardrails or the intake skill already call high risk | *YAML:* easier to read, but needs a package or our own parser in the script. *All of `src/` as high:* simpler, but texts and models would need two approvals and a decision record | The floor is often wrong, or the file gets hard to maintain |
 | D-36 | The board has a tab for each question a maintainer has, and each tab filters on the labels of the issues. It does not have columns that follow the gates | Decided (2026-12-31) by the project owner | The labels are what the workflows and maintainers use, so the tabs are always right and need no upkeep. GitHub cannot use labels as columns | *Columns that follow the gates:* shows the flow better, but needs a workflow of our own, and a GitHub App or a token stored as a secret. *Move cards by hand:* one more thing to remember, and it would soon be wrong | There are so many issues at once that the tabs do not give an overview |
+| D-37 | Work on the delivery process does not change the library or its user documentation. A trial may end in a pull request, but we close it without merging | Decided (2027-01-01) by the project owner | A trial shows whether the agents and the gates work. It is not a way to deliver changes to the library, and keeping the two apart makes both easier to review | *Merge what a trial produces when it is right:* useful corrections reach `main` sooner, but work on the process then also changes the library | The process is ready to be used for real changes |
 
 ---
 
@@ -782,11 +783,31 @@ We did not correct the requirement by hand. The purpose of the trial is an agent
 ### Phase 3: Build and Gate 3
 
 - [x] (2026-12-31) Implementer agent profile and PR template with evidence table. For high risk in `src/`, the profile says how to add the approved design as a decision record (6.2)
-- [ ] Try the implementer on GitHub with a small approved issue. See that Copilot uses the headings of the PR template, since GitHub does not document that it does, and that it can read the labels and the design comment
+- [x] (2027-01-01) Try the implementer on GitHub with a small approved issue (#50, results below)
+- [ ] Try the implementer on an issue with an approved design that changes code. See that it finds the design comment, builds it step by step with the test first, and is strict about its evidence. Close the pull request afterwards (D-37)
 - [ ] Assignment to Copilot when Gate 2 passes, with the model chosen from the complexity label (S5). First create the token as described in 9.2, or use the machine account, and answer S6
 - [ ] Upload code coverage from the `Build` workflow to Code Quality, for the metrics (9.4) and the criteria in 8.3. Decide whether a drop should block a PR. That rule does not wait for the upload, so the job that uploads must be required too
 - [ ] Acceptance reviewer workflow
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
+
+**First trial of the implementer (2027-01-01).** Issue #50 asks for corrections of a few errors in `docs/articles/bankid.md`. It went from a new issue to a draft pull request, #51, in about ten minutes.
+
+| | Intake | Implementer |
+|---|---|---|
+| Result | 4 criteria, no questions, risk low | A draft PR that changes one file, with the evidence table filled in |
+| Time | 5 minutes | 4 minutes |
+| Model | Claude Sonnet, high effort | Chosen by GitHub: GPT-6 Luna |
+
+Claude Code set `gate/ready-approved`, since the project owner asked it to for this issue. That is an exception for the trial. Gate 1 is still a decision for a person.
+
+- **It worked as intended:** Copilot used the `implementer` profile, read the issue and the documents that the profile names, committed the change before it ran the full `verify.ps1`, and used the headings of the PR template. The correction is right: we started a small application with the old example, which failed, and with the new one, which worked.
+- **The evidence was too generous.** One criterion says that an application starts when the example is copied into it. The agent wrote *pass* because existing tests cover the same method, and *Nothing* under *Not verified*, without saying that it had not run the example. The profile now says that a test of something similar does not count.
+- **Intake lost a part of a criterion.** A safety step in GitHub Agentic Workflows removes every address that does not begin with `https://`, also inside code, so `bankid:///` became "(redacted)". We keep the safety step. The agents now write `bankid:`, which it leaves alone. Our own jobs also removed `https://app.bankid.com/`, and now allow the same BankID and ActiveLogin addresses as the rest of the workflow.
+- **Two gaps that Copilot code review found in the profile:** it did not stop at `complexity/high`, and it stopped at a break in the public API or a new dependency even when the approved design names it. Both are corrected.
+
+We closed #51 without merging it, although the correction is right (D-37).
+
+None of the changes to the agents has been tried yet. The trial was an easy case, without a design and without code.
 
 **Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when there is no decision record for its issue or parent issue.
 
