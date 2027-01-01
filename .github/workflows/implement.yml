@@ -9,16 +9,12 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: implement-${{ github.event.issue.number }}-${{ github.event.label.name }}
-
 jobs:
   check:
     name: Check the gates
-    # Low risk has no design, so there the approved requirement is enough.
+    # Low risk has no design, so there the approved requirement starts the work, and only that.
     if: >-
-      github.event.label.name == 'gate/design-approved'
-      || (github.event.label.name == 'gate/ready-approved' && contains(github.event.issue.labels.*.name, 'risk/low'))
+      github.event.label.name == (contains(github.event.issue.labels.*.name, 'risk/low') && 'gate/ready-approved' || 'gate/design-approved')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -64,6 +60,8 @@ jobs:
               const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number, per_page: 100 });
               const approved = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(MARKER)).pop();
               if (!approved) return stop('There is no proposed design on the issue.');
+              // design.md hides the earlier designs when it saves a new one. If the newest one left is hidden, a newer one was deleted.
+              if (approved.minimized) return stop('The newest design on the issue is hidden as outdated, so a newer one may have been deleted. Remove the label `gate/design-approved`, and then write `/design` to get a new one.');
               // The time of the newest approval. Nobody has approved a design that was written or edited after it.
               const events = await github.paginate(github.rest.issues.listEvents, { ...repo, issue_number, per_page: 100 });
               const approval = events.filter(event => event.event === 'labeled' && event.label?.name === 'gate/design-approved').pop();
@@ -81,6 +79,10 @@ jobs:
               }`, { ...repo, number: issue_number });
             const open = repository.issue.closedByPullRequestsReferences.nodes[0];
             if (open) return stop(`Pull request #${open.number} already builds this issue.`);
+            // A pull request that builds only a part of the issue says "Part of #", which GitHub does not count as a link.
+            const pulls = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
+            const part = pulls.find(pull => new RegExp(`\\bPart of #${issue_number}\\b`, 'i').test(pull.body ?? ''));
+            if (part) return stop(`Pull request #${part.number} already builds a part of this issue.`);
 
             core.setOutput('prompt', `Build issue #${issue_number} in this repository.${design} Write "Fixes #${issue_number}" in the pull request if it finishes the issue.`);
 
@@ -89,6 +91,9 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # One at a time for each issue, so that the second one sees what the first one started.
+    concurrency:
+      group: implement-${{ github.event.issue.number }}
     # Only workflows on main can use this environment, so a changed workflow on a branch cannot read the token.
     environment:
       name: implementer
@@ -96,30 +101,48 @@ jobs:
     permissions:
       issues: write
     steps:
+      - name: Find earlier work on the issue
+        id: earlier
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: context.payload.issue.number, per_page: 100 });
+            const last = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith('<!-- implementer:task -->')).pop();
+            core.setOutput('task', last?.body.match(/\/tasks\/([0-9a-f-]{36})\b/)?.[1] ?? '');
       - name: Start the implementer
         id: start
+        uses: actions/github-script@v9.0.0
         env:
-          GH_TOKEN: ${{ secrets.AGENT_TASKS_TOKEN }}
+          EARLIER: ${{ steps.earlier.outputs.task }}
           PROMPT: ${{ needs.check.outputs.prompt }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::The environment 'implementer' has no secret with the name AGENT_TASKS_TOKEN."
-            exit 1
-          fi
-          url=$(gh api "agents/repos/$GITHUB_REPOSITORY/tasks" --method POST \
-            -f prompt="$PROMPT" -f custom_agent=implementer -f base_ref=main -F create_pull_request=true --jq .html_url)
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+        with:
+          github-token: ${{ secrets.AGENT_TASKS_TOKEN }}
+          script: |
+            const { EARLIER, PROMPT } = process.env;
+            if (EARLIER) {
+              const { data: task } = await github.request('GET /agents/repos/{owner}/{repo}/tasks/{task_id}', { ...context.repo, task_id: EARLIER })
+                .catch(error => { if (error.status === 404) return { data: null }; throw error; });
+              if (task && !task.archived_at && !['completed', 'failed', 'timed_out', 'cancelled'].includes(task.state)) {
+                core.setOutput('active', task.html_url);
+                return core.setFailed(`An earlier task for the issue has the state ${task.state}.`);
+              }
+            }
+            const { data: task } = await github.request('POST /agents/repos/{owner}/{repo}/tasks', {
+              ...context.repo, prompt: PROMPT, custom_agent: 'implementer', base_ref: 'main', create_pull_request: true,
+            });
+            core.setOutput('url', task.html_url);
       - name: Tell people what happened
         if: always()
+        uses: actions/github-script@v9.0.0
         env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event.issue.number }}
           TASK: ${{ steps.start.outputs.url }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          if [ -n "$TASK" ]; then
-            text="The implementer has started. Follow [its work]($TASK). It opens a draft pull request."
-          else
-            text="**The implementer was not started.** See the [workflow run]($RUN) for the reason."
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --method POST -f body="$text" --silent
+          ACTIVE: ${{ steps.start.outputs.active }}
+        with:
+          script: |
+            const { TASK, ACTIVE } = process.env;
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            // The step above finds the task through this marker.
+            const body = TASK ? `<!-- implementer:task -->\nThe implementer has started. Follow [its work](${TASK}). It opens a draft pull request.`
+              : ACTIVE ? `**The implementer was not started.** [Earlier work on this issue](${ACTIVE}) is not finished. Wait for it, or stop it, before you set the label again.`
+              : `**The implementer was not started.** See the [workflow run](${run}) for the reason.`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.payload.issue.number, body });

@@ -281,7 +281,7 @@ The line is drawn by path so that a script can check it (6.4). A change that tou
 
 ### 6.3 Build
 
-When Gate 2 passes, the workflow [`implement.yml`](../../.github/workflows/implement.yml) starts Copilot cloud agent (D-38). For low risk, it starts after Gate 1. The workflow has no AI. It checks that a maintainer set the label, that the gates and the risk level are in place, that the design has not changed since it was approved, and that no open PR already builds the issue. Otherwise it writes the reason on the issue. It does not start work on a sub-issue whose design is on the parent issue. A maintainer starts that by hand for now. The agent works on its own branch and runs the verify command (section 7) until it passes. It opens a draft PR containing an **evidence table**:
+When Gate 2 passes, the workflow [`implement.yml`](../../.github/workflows/implement.yml) starts Copilot cloud agent (D-38). For low risk, it starts after Gate 1. The workflow has no AI. It checks that a maintainer set the label, that the gates and the risk level are in place, that the approved design is still the newest and has not changed since, that no open PR already builds the issue or a part of it, and that no earlier agent task for the issue is still active. Otherwise it writes the reason on the issue. It does not start work on a sub-issue whose design is on the parent issue. A maintainer starts that by hand for now. The agent works on its own branch and runs the verify command (section 7) until it passes. It opens a draft PR containing an **evidence table**:
 
 ```markdown
 | Criterion | Test or evidence | Result |
