@@ -881,7 +881,7 @@ return Challenge(props, provider);
 
 ### Handle missing or invalid state cookie
 
-If the user navigates directly to the BankID status page (*/ActiveLogin/BankId/Auth*) the state cookie (*__ActiveLogin.BankIdState*) will be missing. If that happens, the flow will fail. By default, the user will be redirected back to the `cancelReturnUrl`, see [Setting the return URL for cancellation](#return-url-for-cancellation).
+If the user navigates directly to the BankID status page (*/ActiveLogin/BankId/Auth*) the state cookie (*__ActiveLogin.BankIdUiState*) will be missing. If that happens, the flow will fail. By default, the user will be redirected back to the `cancelReturnUrl`, see [Setting the return URL for cancellation](#return-url-for-cancellation).
 
 This behaviour can be overridden by implementing `IBankIdInvalidStateHandler` and adding that to the IOC-container.
 
@@ -1306,7 +1306,7 @@ services
             // Use the default data resolver for the device type app
             // On app devices (e.g. MAUI, Xamarin, etc.) we need to set the
             // device data manually at start
-            config.UseDeviceResolver<IBankIdEndUserDeviceDataResolver>(_ => new BankIdAppDeviceDataResolver()
+            config.UseDeviceResolver(_ => new BankIdAppDeviceDataResolver
             {
                 // App ID or package name
                 AppIdentifier = "com.example.app",
@@ -1438,7 +1438,7 @@ By default, Active Login follows [BankID's autostart guidance](https://developer
 * **Mobile (iOS and Android):** the app is launched using the universal/app link `https://app.bankid.com/`.
 * **Desktop:** the app is launched using the custom scheme `bankid:///`.
 
-On Android, **Firefox and Samsung Internet are exceptions**. Our browser tests show that the BankID app is not launched when using the universal/app link in these browsers. Active Login therefore falls back to the custom `bankid:///` scheme for these browsers. All other supported Android browsers use the universal/app link.
+On Android, **Firefox, Samsung Internet and Edge are exceptions**. Our browser tests show that the BankID app is not launched when using the universal/app link in these browsers. Active Login therefore falls back to the custom `bankid:///` scheme for these browsers. All other supported Android browsers use the universal/app link.
 
 The launch link is opened from the client using an anchor element with `referrerPolicy="origin"`, as recommended by BankID.
 
@@ -1706,7 +1706,7 @@ The `*.AspNetCore` package will issue cookies to make the auth, sign and payment
   - This cookie is there to store state during the auth process, as the user will/might be redirected during the flow. The cookie is session based only and will be deleted once the auth, sign or payment process is finished and/or when the user closes the browser.
   - A more technical deep dive of this cookie can be found in [this issue](https://github.com/ActiveLogin/ActiveLogin.Authentication/issues/156).
     
-- Cookie: `__ActiveLogin.BankIdUiOptions`
+- Cookie: `__ActiveLogin.BankId.UiOptions`
   - This cookie temporarily stores information about your configured requirements for Auth, Sign, and Payment requests. The data is retained only for the duration of an ongoing BankID transaction (i.e., Auth, Sign, or Payment). The cookie is session-based and is automatically deleted once the transaction is completed or when the user closes the browser.
 
 - Cookie: `__ActiveLogin.BankIdDeviceData`
@@ -1715,7 +1715,7 @@ The `*.AspNetCore` package will issue cookies to make the auth, sign and payment
 
 ___Note:___
 
-Because `__ActiveLogin.BankIdUiState` and `__ActiveLogin.BankIdUiOptions` are strictly related to temp storage during auth, sign and payment, you should not have to inform the user about these specific cookies (according to the [EU "cookie law"](https://www.cookielaw.org/the-cookie-law/)). With the current implementation (following the convention from Microsoft ASP.NET) the usage of cookies is not optional.
+Because `__ActiveLogin.BankIdUiState` and `__ActiveLogin.BankId.UiOptions` are strictly related to temp storage during auth, sign and payment, you should not have to inform the user about these specific cookies (according to the [EU "cookie law"](https://www.cookielaw.org/the-cookie-law/)). With the current implementation (following the convention from Microsoft ASP.NET) the usage of cookies is not optional.
   
 ___Note:___
 
@@ -1742,7 +1742,7 @@ All browsers on mobile are supported to show the UI, but the redirect flow has b
     - Edge
     - Samsung Internet
 
-___Note:___ On mobile, the BankID app is launched using the App Link `https://app.bankid.com/` by default, in accordance with [BankID's autostart guidance](https://developers.bankid.com/how-to-guides/autostart). On Android, Firefox and Samsung Internet are exceptions because our tests show that the App Link does not launch the BankID app in these browsers. For these browsers, Active Login falls back to the `bankid:///` custom scheme.
+___Note:___ On mobile, the BankID app is launched using the App Link `https://app.bankid.com/` by default, in accordance with [BankID's autostart guidance](https://developers.bankid.com/how-to-guides/autostart). On Android, Firefox, Samsung Internet and Edge are exceptions because our tests show that the App Link does not launch the BankID app in these browsers. For these browsers, Active Login falls back to the `bankid:///` custom scheme.
 
 Autostart is enabled by default. A manual launch button is shown as a fallback on Android browsers that require a user gesture to launch a third-party app.
 
