@@ -90,35 +90,40 @@ jobs:
             const part = pulls.find(pull => new RegExp(`\\bPart of #${issue_number}\\b`, 'i').test(pull.body ?? ''));
             if (part) return stop(`Pull request #${part.number} already builds a part of this issue.`);
 
-            core.setOutput('prompt', `Build issue #${issue_number} in this repository.${design} Write "Fixes #${issue_number}" in the pull request if it finishes the issue.`);
-      - name: Find earlier work on the issue
-        id: earlier
-        uses: actions/github-script@v9.0.0
-        with:
-          script: |
-            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: context.payload.issue.number, per_page: 100 });
-            const last = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith('<!-- implementer:task -->')).pop();
-            core.setOutput('task', last?.body.match(/\/tasks\/([0-9a-f-]{36})\b/)?.[1] ?? '');
+            core.setOutput('prompt', `Build issue #${issue_number} in this repository.${design} When the work is done, use the implementer's whole final answer as the description of the pull request, without shortening it. The description must say "Fixes #${issue_number}", or "Part of #${issue_number}" if more pull requests are needed to finish the issue.`);
       - name: Start the implementer
         id: start
         uses: actions/github-script@v9.0.0
         env:
-          EARLIER: ${{ steps.earlier.outputs.task }}
+          AGENT_TASKS_TOKEN: ${{ secrets.AGENT_TASKS_TOKEN }}
           PROMPT: ${{ steps.check.outputs.prompt }}
         with:
-          github-token: ${{ secrets.AGENT_TASKS_TOKEN }}
           script: |
-            const { EARLIER, PROMPT } = process.env;
-            if (EARLIER) {
-              const { data: task } = await github.request('GET /agents/repos/{owner}/{repo}/tasks/{task_id}', { ...context.repo, task_id: EARLIER })
+            const repo = context.repo;
+            const agents = getOctokit(process.env.AGENT_TASKS_TOKEN);
+            const stop = reason => { core.setOutput('reason', reason); core.setFailed(reason); };
+
+            // Every time the implementer starts, the step below writes a comment with its task. Check all of them.
+            const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: context.payload.issue.number, per_page: 100 });
+            const started = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith('<!-- implementer:task -->'));
+            const ids = [];
+            for (const comment of started) {
+              const task_id = comment.body.match(/\/tasks\/([0-9a-f-]{36})\b/)?.[1];
+              const { data: task } = await agents.request('GET /agents/repos/{owner}/{repo}/tasks/{task_id}', { ...repo, task_id })
                 .catch(error => { if (error.status === 404) return { data: null }; throw error; });
-              if (task && !task.archived_at && !['completed', 'failed', 'timed_out', 'cancelled'].includes(task.state)) {
-                core.setOutput('active', task.html_url);
-                return core.setFailed(`An earlier task for the issue has the state ${task.state}.`);
+              if (!task) return stop(`GitHub cannot find [an earlier task](${comment.html_url}). Check that it left no open pull request. Then delete that comment and set the label again.`);
+              if (!task.archived_at && !['completed', 'failed', 'timed_out', 'cancelled'].includes(task.state)) {
+                return stop(`[Earlier work on this issue](${task.html_url}) is not finished. Wait for it, or stop it, before you set the label again.`);
               }
+              ids.push(...(task.artifacts ?? []).filter(artifact => artifact.type === 'pull').map(artifact => artifact.data.id));
             }
-            const { data: task } = await github.request('POST /agents/repos/{owner}/{repo}/tasks', {
-              ...context.repo, prompt: PROMPT, custom_agent: 'implementer', base_ref: 'main', create_pull_request: true,
+            // The agent's pull request may have lost the text that links it to the issue, so look for the pull request itself.
+            const pulls = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
+            const open = pulls.find(pull => ids.includes(pull.id));
+            if (open) return stop(`Pull request #${open.number}, from earlier work on this issue, is still open.`);
+
+            const { data: task } = await agents.request('POST /agents/repos/{owner}/{repo}/tasks', {
+              ...repo, prompt: process.env.PROMPT, custom_agent: 'implementer', base_ref: 'main', create_pull_request: true,
             });
             core.setOutput('url', task.html_url);
       - name: Tell people what happened
@@ -127,13 +132,12 @@ jobs:
         uses: actions/github-script@v9.0.0
         env:
           TASK: ${{ steps.start.outputs.url }}
-          ACTIVE: ${{ steps.start.outputs.active }}
+          REASON: ${{ steps.start.outputs.reason }}
         with:
           script: |
-            const { TASK, ACTIVE } = process.env;
+            const { TASK, REASON } = process.env;
             const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             // The step above finds the task through this marker.
             const body = TASK ? `<!-- implementer:task -->\nThe implementer has started. Follow [its work](${TASK}). It opens a draft pull request.`
-              : ACTIVE ? `**The implementer was not started.** [Earlier work on this issue](${ACTIVE}) is not finished. Wait for it, or stop it, before you set the label again.`
-              : `**The implementer was not started.** See the [workflow run](${run}) for the reason.`;
+              : `**The implementer was not started.** ${REASON || `See the [workflow run](${run}) for the reason.`}`;
             await github.rest.issues.createComment({ ...context.repo, issue_number: context.payload.issue.number, body });
