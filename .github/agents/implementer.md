@@ -61,6 +61,8 @@ A pull request with an honest "not met" is a good result. One that hides it is n
 
 If this pull request does not finish the issue, write `Part of #` instead of `Fixes #`. Otherwise GitHub closes the issue when it is merged.
 
+**End with the whole description of the pull request as your final answer,** with every heading, the line with `Fixes #` or `Part of #`, and the full table. When you run in GitHub, a later step writes the pull request from that answer. What you leave out of it is lost, also if you wrote it in a progress update.
+
 ## After review comments
 
 Fix the problem, or answer why not. Then run `verify.ps1` again and update the evidence. If a comment asks for something that goes against the requirement, the design or a guardrail, say so and leave the decision to a maintainer.
