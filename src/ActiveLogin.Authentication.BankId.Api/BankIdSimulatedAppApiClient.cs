@@ -244,7 +244,7 @@ public class BankIdSimulatedAppApiClient : IBankIdAppApiClient
         var status = GetStatus(session.CollectCalls);
         var hintCode = GetHintCode(session.CollectCalls);
 
-        if (status != CollectStatus.Complete)
+        if (status != CollectStatus.Complete && status != CollectStatus.Failed)
         {
             session.CollectCalls += 1;
             return new CollectResponse(session.OrderRef, status.ToString(), hintCode.ToString());

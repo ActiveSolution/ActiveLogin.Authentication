@@ -30,6 +30,93 @@ public class BankIdSimulatedAppApiClient_Tests
         await Assert.ThrowsAsync<BankIdApiException>(() => _bankIdAppClient.AuthAsync(new AuthRequest("1.1.1.2")));
     }
 
+    [Theory]
+    [InlineData("auth", CollectHintCode.UserCancel)]
+    [InlineData("sign", CollectHintCode.UserCancel)]
+    [InlineData("payment", CollectHintCode.UserCancel)]
+    [InlineData("phoneAuth", CollectHintCode.UserCancel)]
+    [InlineData("phoneSign", CollectHintCode.StartFailed)]
+    public async Task CollectAsync_FailedOrder__AllowsNextOrder(string orderType, CollectHintCode hintCode)
+    {
+        var client = new BankIdSimulatedAppApiClient(new List<BankIdSimulatedAppApiClient.CollectState>
+        {
+            new(CollectStatus.Failed, hintCode)
+        }) { Delay = TimeSpan.Zero };
+        var firstOrder = await client.AuthAsync(new AuthRequest("192.0.2.1"));
+
+        var failed = await client.CollectAsync(new CollectRequest(firstOrder.OrderRef));
+
+        Assert.Equal(CollectStatus.Failed, failed.GetCollectStatus());
+        Assert.Equal(hintCode, failed.GetCollectHintCode());
+        Assert.Null(failed.CompletionData);
+        var notFound = await Assert.ThrowsAsync<BankIdApiException>(() => client.CollectAsync(new CollectRequest(firstOrder.OrderRef)));
+        Assert.Equal(ErrorCode.NotFound, notFound.ErrorCode);
+
+        var secondOrderRef = orderType switch
+        {
+            "auth" => (await client.AuthAsync(new AuthRequest("192.0.2.1"))).OrderRef,
+            "sign" => (await client.SignAsync(new SignRequest("192.0.2.1", "Test"))).OrderRef,
+            "payment" => (await client.PaymentAsync(new PaymentRequest("192.0.2.1", new UserVisibleTransaction("npa", new Recipient("merchant"))))).OrderRef,
+            "phoneAuth" => (await client.PhoneAuthAsync(new PhoneAuthRequest("199908072391", CallInitiator.User))).OrderRef,
+            "phoneSign" => (await client.PhoneSignAsync(new PhoneSignRequest("199908072391", CallInitiator.User, "Test"))).OrderRef,
+            _ => throw new ArgumentOutOfRangeException(nameof(orderType))
+        };
+        Assert.NotEqual(firstOrder.OrderRef, secondOrderRef);
+        Assert.False(string.IsNullOrEmpty(secondOrderRef));
+    }
+
+    [Fact]
+    public async Task CollectAsync_PendingThenUserCancel__AllowsNextAuth()
+    {
+        var client = new BankIdSimulatedAppApiClient(new List<BankIdSimulatedAppApiClient.CollectState>
+        {
+            new(CollectStatus.Pending, CollectHintCode.OutstandingTransaction),
+            new(CollectStatus.Failed, CollectHintCode.UserCancel)
+        }) { Delay = TimeSpan.Zero };
+        var firstOrder = await client.AuthAsync(new AuthRequest("192.0.2.1"));
+
+        var pending = await client.CollectAsync(new CollectRequest(firstOrder.OrderRef));
+        var failed = await client.CollectAsync(new CollectRequest(firstOrder.OrderRef));
+        var secondOrder = await client.AuthAsync(new AuthRequest("192.0.2.1"));
+
+        Assert.Equal(CollectStatus.Pending, pending.GetCollectStatus());
+        Assert.Equal(CollectHintCode.OutstandingTransaction, pending.GetCollectHintCode());
+        Assert.Equal(CollectStatus.Failed, failed.GetCollectStatus());
+        Assert.Equal(CollectHintCode.UserCancel, failed.GetCollectHintCode());
+        Assert.False(string.IsNullOrEmpty(secondOrder.OrderRef));
+        Assert.NotEqual(firstOrder.OrderRef, secondOrder.OrderRef);
+    }
+
+    [Fact]
+    public async Task AuthAsync_PendingOrder__CancelsItAndThrowsAlreadyInProgress()
+    {
+        var firstOrder = await _bankIdAppClient.AuthAsync(new AuthRequest("192.0.2.1"));
+        var pending = await _bankIdAppClient.CollectAsync(new CollectRequest(firstOrder.OrderRef));
+
+        var alreadyInProgress = await Assert.ThrowsAsync<BankIdApiException>(() => _bankIdAppClient.AuthAsync(new AuthRequest("192.0.2.1")));
+        var notFound = await Assert.ThrowsAsync<BankIdApiException>(() => _bankIdAppClient.CollectAsync(new CollectRequest(firstOrder.OrderRef)));
+
+        Assert.Equal(CollectStatus.Pending, pending.GetCollectStatus());
+        Assert.Equal(ErrorCode.AlreadyInProgress, alreadyInProgress.ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, notFound.ErrorCode);
+    }
+
+    [Fact]
+    public async Task CollectAsync_CompletedOrder__IsNotFound()
+    {
+        var client = new BankIdSimulatedAppApiClient(new List<BankIdSimulatedAppApiClient.CollectState>
+        {
+            new(CollectStatus.Complete, CollectHintCode.UserSign)
+        }) { Delay = TimeSpan.Zero };
+        var order = await client.AuthAsync(new AuthRequest("192.0.2.1"));
+        var complete = await client.CollectAsync(new CollectRequest(order.OrderRef));
+
+        var notFound = await Assert.ThrowsAsync<BankIdApiException>(() => client.CollectAsync(new CollectRequest(order.OrderRef)));
+        Assert.Equal(CollectStatus.Complete, complete.GetCollectStatus());
+        Assert.NotNull(complete.CompletionData);
+        Assert.Equal(ErrorCode.NotFound, notFound.ErrorCode);
+    }
+
     [Fact]
     public async Task AuthAsync_OneAuthAtTheTime__ShouldBeAllowed()
     {
