@@ -227,7 +227,7 @@ services
 
 The `AllSuccessfulCollectStates` sequence can be used to verify that the UI handles the different successful collect hint codes and text lengths. It intentionally does not include failed terminal states, so the simulated authentication can complete successfully. Set it with `options.CollectStates = BankIdSimulatedAppApiClient.AllSuccessfulCollectStates;`.
 
-For a specialized test, provide your own sequence. The final state should have `CollectStatus.Complete` so that the simulated authentication can finish successfully.
+For a specialized test, provide your own sequence. For a successful simulated authentication, the final state should have `CollectStatus.Complete`. A sequence can instead end in `CollectStatus.Failed`, for example with `CollectHintCode.UserCancel`; the order is then over and a new order can start at once. A further collect for the failed order returns `NotFound`.
 
 ```csharp
 services
