@@ -109,9 +109,10 @@ function judge(table, { criteria, partial }) {
     if (match) rows.push({ id: match[1], result: match[2].replace(/\*/g, '').trim().toLowerCase(), evidence: match[3].trim() });
     if (match || /^\|\s*Criterion\s*\||^\|[\s:|-]+$/i.test(text)) { inTable = true; continue; }
     const remarksHeading = /^\W*remarks\W*$/i.test(text);
-    if (text === '' || text.startsWith('#') || remarksHeading) inTable = false;
-    // A row that cannot be read may hide a bad result, so it stops the save, also when it is written as a list item.
-    const row = /^(?:(?:[-*+>]|\d+[.)])\s+)*(?:\||\**AC\d+(?:[\s,*]+AC\d+)*[\s,*]*\|)/.test(text);
+    // As in Markdown, a table ends at an empty line, a heading, a list or a quote.
+    if (text === '' || /^(?:#|>|[-*+]\s|\d+[.)]\s)/.test(text) || remarksHeading) inTable = false;
+    // A row that cannot be read may hide a bad result, so it stops the save. Outside code, a pipe is always seen as a row.
+    const row = text.replace(/`[^`]*`/g, '').includes('|');
     if (row || (inTable && /\bAC\d+\b/.test(text))) throw new Error(`A row cannot be read: ${text.slice(0, 100)}`);
     // The comment has its own heading for the remarks.
     if (!remarksHeading) other.push(line);
