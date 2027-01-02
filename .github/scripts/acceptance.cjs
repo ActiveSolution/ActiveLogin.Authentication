@@ -108,11 +108,13 @@ function judge(table, { criteria, partial }) {
     const match = text.match(/^\|\s*\**(AC\d+)\**\s*\|\s*([^|]+?)\s*\|\s*([^\s|].*?)\s*\|?$/);
     if (match) rows.push({ id: match[1], result: match[2].replace(/\*/g, '').trim().toLowerCase(), evidence: match[3].trim() });
     if (match || /^\|\s*Criterion\s*\||^\|[\s:|-]+$/i.test(text)) { inTable = true; continue; }
-    // A row that cannot be read may hide a bad result, so it stops the save. A table ends at an empty line.
-    if (text.startsWith('|') || /^\**AC\d+\b[^|]*\|/.test(text) || (inTable && /\bAC\d+\b/.test(text))) throw new Error(`A row cannot be read: ${text.slice(0, 100)}`);
-    if (text === '') inTable = false;
+    const remarksHeading = /^\W*remarks\W*$/i.test(text);
+    if (text === '' || text.startsWith('#') || remarksHeading) inTable = false;
+    // A row that cannot be read may hide a bad result, so it stops the save, also when it is written as a list item.
+    const row = /^(?:(?:[-*+>]|\d+[.)])\s+)*(?:\||\**AC\d+(?:[\s,*]+AC\d+)*[\s,*]*\|)/.test(text);
+    if (row || (inTable && /\bAC\d+\b/.test(text))) throw new Error(`A row cannot be read: ${text.slice(0, 100)}`);
     // The comment has its own heading for the remarks.
-    if (!/^\W*remarks\W*$/i.test(text)) other.push(line);
+    if (!remarksHeading) other.push(line);
   }
   const ids = rows.map(row => row.id);
   const missing = criteria.filter(id => !ids.includes(id));
