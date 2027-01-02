@@ -95,14 +95,27 @@ async function findDesign(github, repo, issue_number, labels) {
   return approval && Date.parse(design.updated_at) <= Date.parse(approval.created_at) ? design.body : '';
 }
 
-/** Checks the table from the agent, and works out the result. Throws if a criterion is missing, unknown or repeated. */
+/**
+ * Checks the table from the agent, and works out the result. Throws if a criterion is missing, unknown or repeated.
+ * The agent sometimes writes its remarks below the table. They are returned too, so that nothing it wrote is lost.
+ */
 function judge(table, { criteria, partial }) {
   const rows = [];
+  const other = [];
+  let inTable = false;
   for (const line of table.replace(/\r\n/g, '\n').split('\n')) {
-    const match = line.trim().match(/^\|\s*\**(AC\d+)\**\s*\|\s*([^|]+?)\s*\|\s*([^\s|].*?)\s*\|?$/);
+    const text = line.trim();
+    const match = text.match(/^\|\s*\**(AC\d+)\**\s*\|\s*([^|]+?)\s*\|\s*([^\s|].*?)\s*\|?$/);
     if (match) rows.push({ id: match[1], result: match[2].replace(/\*/g, '').trim().toLowerCase(), evidence: match[3].trim() });
-    // A row that cannot be read may hide a bad result, so it is never skipped.
-    else if (/^\||\bAC\d+\b/.test(line.trim()) && !/^\|\s*Criterion\s*\||^\|[\s:|-]+$/i.test(line.trim())) throw new Error(`A row cannot be read: ${line.trim().slice(0, 100)}`);
+    if (match || /^\|\s*Criterion\s*\||^\|[\s:|-]+$/i.test(text)) { inTable = true; continue; }
+    const remarksHeading = /^\W*remarks\W*$/i.test(text);
+    // As in Markdown, a table ends at an empty line, a heading, a list or a quote.
+    if (text === '' || /^(?:#|>|[-*+]\s|\d+[.)]\s)/.test(text) || remarksHeading) inTable = false;
+    // A row that cannot be read may hide a bad result, so it stops the save. Outside code, a pipe is always seen as a row.
+    const row = text.replace(/`[^`]*`/g, '').includes('|');
+    if (row || (inTable && /\bAC\d+\b/.test(text))) throw new Error(`A row cannot be read: ${text.slice(0, 100)}`);
+    // The comment has its own heading for the remarks.
+    if (!remarksHeading) other.push(line);
   }
   const ids = rows.map(row => row.id);
   const missing = criteria.filter(id => !ids.includes(id));
@@ -116,18 +129,19 @@ function judge(table, { criteria, partial }) {
   const result = RESULTS.find(name => rows.some(row => row.result === name));
   if (!result) throw new Error('The pull request builds none of the criteria');
   rows.sort((a, b) => criteria.indexOf(a.id) - criteria.indexOf(b.id));
-  return { rows, result };
+  return { rows, result, other: other.join('\n').trim() };
 }
 
 /** The comment with the verdict. The first line is for the policy check. */
-function writeComment({ rows, result }, { pull, issue, partial, fingerprint }, remarks, run) {
+function writeComment({ rows, result, other }, { pull, issue, partial, fingerprint }, remarks, run) {
   const facts = { result, commit: pull.head.sha, issue, partial, requirement: fingerprint };
+  const notes = [other, remarks].filter(Boolean).join('\n\n');
   const cell = text => text.replace(/\\?\|/g, '\\|');
   return [
     `${VERDICT}${JSON.stringify(facts)} -->`, `# Acceptance review: ${result}`, '',
     '| Criterion | Result | Evidence |', '|---|---|---|',
     ...rows.map(row => `| ${row.id} | ${row.result === 'not met' ? '**not met**' : row.result} | ${cell(row.evidence)} |`), '',
-    ...(remarks ? ['**Also worth a look:**', '', remarks, ''] : []),
+    ...(notes ? ['**Also worth a look:**', '', notes, ''] : []),
     '---', '',
     `An agent compared commit ${pull.head.sha} with the ${partial ? 'part of the ' : ''}approved requirement on #${issue}. It read the code and the tests but did not run them, and it approves nothing. ` +
     'After a new commit or a changed requirement, write `/acceptance` in a comment of its own to get a new review. ' +

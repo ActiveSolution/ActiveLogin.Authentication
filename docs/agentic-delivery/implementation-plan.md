@@ -791,7 +791,7 @@ We did not correct the requirement by hand. The purpose of the trial is an agent
 - [x] (2027-01-01) Try the implementer on an issue with an approved design that changes code (#53, results below)
 - [ ] Start the implementer when Gate 2 passes (D-38). The workflow is written, and its rules are tested with simulated issues. The environment `implementer` exists, accepts only `main`, also for admins, and holds the token as `AGENT_TASKS_TOKEN` (9.2). The workflow is on `main`, a test showed that another branch cannot read the token (S6), and it has started the implementer on issue #53. Left: see in the next trial that the pull request keeps its link to the issue
 - [ ] Upload code coverage from the `Build` workflow to Code Quality, for the metrics (9.4) and the criteria in 8.3. Decide whether a drop should block a PR. That rule does not wait for the upload, so the job that uploads must be required too
-- [ ] Acceptance reviewer workflow (D-39). Written, and tried locally (results below). Left: try it on GitHub once it is on `main`, also on the old PR #14
+- [ ] Acceptance reviewer workflow (D-39). Written, tried locally and run once on GitHub (results below). Left: see it save a verdict, hide an earlier one and start by itself, and run it on the old PR #14
 - [ ] Policy check with the rerun rules in 6.4, first in report-only mode, then required
 
 **First trial of the implementer (2027-01-01).** Issue #50 asks for corrections of a few errors in `docs/articles/bankid.md`. It went from a new issue to a draft pull request, #51, in about ten minutes.
@@ -854,7 +854,14 @@ Not tried yet: an issue that several pull requests share, high risk with a decis
 - **The evidence can be followed.** We looked up every test it named for PR #57, and all of them exist.
 - **The rules around the agent** were tested with simulated pull requests, and the part that collects the files also with PRs #14, #54 and #57.
 
-Neither pull request names its issue, so the trials were told which one to use. On GitHub, both would get the answer that an issue is missing. Requirement and design for #41 were written after PR #14, so the trial shows what the reviewer finds and is no judgment of that work. We have not seen it run on GitHub, and do not know what a review costs there.
+Neither pull request names its issue, so the trials were told which one to use. On GitHub, both would get the answer that an issue is missing. Requirement and design for #41 were written after PR #14, so the trial shows what the reviewer finds and is no judgment of that work.
+
+**First run of the acceptance reviewer on GitHub (2027-01-02).** A maintainer wrote `/acceptance` on PR #54, a closed pull request for issue #53.
+
+- **The review was right.** All 5 criteria were *pass*, and we agree after reading the code. Every test it names exists. It also says that a person still has to check a second login in a browser.
+- **The verdict was not saved.** The agent put its remarks below the table instead of in their own field. One of them mentioned a criterion, so our job took it for a row that it could not read, and stopped. Without that mention, the remarks would have been lost without a warning.
+- **Fixed since.** Text below the table is now kept as remarks, and the agent is told which field to use. A row that cannot be read still stops the save. The output of this run gives the right comment when we repeat the last step locally.
+- **Time and cost.** 5 minutes and about 20 AI credits, of which the safety check used less than 1.
 
 **Exit:** facial recognition step-up is rebuilt through the whole process and replaces PR #14. The acceptance reviewer, run on the old PR #14, reports the missing criteria. In a test, a withdrawn gate, an outdated verdict and a freeze each block a PR that was green before, and a decision record PR can be merged with only Gate 1 approved. A high-risk PR that changes `src/` is blocked when there is no decision record for its issue or parent issue.
 

@@ -153,12 +153,12 @@ safe-outputs:
         pull-requests: write
       inputs:
         table:
-          description: The table with the columns Criterion, Result and Evidence, with one row for each criterion. Nothing else.
+          description: The table with the columns Criterion, Result and Evidence, with one row for each criterion. No remarks here.
           required: true
           type: string
           max-length: 30000
         remarks:
-          description: Short remarks as a Markdown list. Leave it out if there are none.
+          description: All remarks, as a short Markdown list without a heading. Leave it out if there are none.
           required: false
           type: string
           max-length: 5000
@@ -248,4 +248,4 @@ Follow this skill:
 
 ## How it works here
 
-You cannot talk to anyone directly, and you cannot run or change anything. Finish with one call to `save_verdict`, with the table and, only if there are any, the remarks. The job works out the overall result and publishes it, so do not write one.
+You cannot talk to anyone directly, and you cannot run or change anything. Finish with one call to `save_verdict`. Put only the table in `table`. Put the remarks in `remarks`, or leave it out if there are none. The job works out the overall result and publishes it, so do not write one.
