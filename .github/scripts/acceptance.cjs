@@ -101,6 +101,8 @@ function judge(table, { criteria, partial }) {
   for (const line of table.replace(/\r\n/g, '\n').split('\n')) {
     const match = line.trim().match(/^\|\s*\**(AC\d+)\**\s*\|\s*([^|]+?)\s*\|\s*([^\s|].*?)\s*\|?$/);
     if (match) rows.push({ id: match[1], result: match[2].replace(/\*/g, '').trim().toLowerCase(), evidence: match[3].trim() });
+    // A row that cannot be read may hide a bad result, so it is never skipped.
+    else if (/^\||\bAC\d+\b/.test(line.trim()) && !/^\|\s*Criterion\s*\||^\|[\s:|-]+$/i.test(line.trim())) throw new Error(`A row cannot be read: ${line.trim().slice(0, 100)}`);
   }
   const ids = rows.map(row => row.id);
   const missing = criteria.filter(id => !ids.includes(id));
