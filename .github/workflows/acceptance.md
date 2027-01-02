@@ -5,7 +5,8 @@ description: Compares a pull request with the approved acceptance criteria. Star
 on:
   # This event uses the workflow from main, so a pull request cannot change its own review.
   # Nothing here runs code from the pull request. Its files are only read, as data.
-  # It does not start again on a new commit, since each review costs credits. /acceptance does that.
+  # It does not start again on a new commit, since each review costs credits, and not for a pull request from a fork,
+  # which is the default of gh-aw. A maintainer writes /acceptance for both.
   pull_request_target:
     types: [opened, ready_for_review]
     branches: [main]
@@ -63,7 +64,7 @@ jobs:
         with:
           script: |
             const fs = require('node:fs');
-            const { findReview, findDesign } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/acceptance.cjs`);
+            const { findReview } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/acceptance.cjs`);
             const repo = context.repo;
             const issue_number = context.payload.pull_request?.number ?? context.payload.issue.number;
             const review = await findReview(github, repo, issue_number);
@@ -75,7 +76,7 @@ jobs:
               }
               return;
             }
-            const { pull, issue, partial, requirement, version } = review;
+            const { pull, issue, partial, requirement, design, version } = review;
             const { data: diff } = await github.request('GET /repos/{owner}/{repo}/compare/{basehead}', {
               ...repo, basehead: `${pull.base.sha}...${pull.head.sha}`, mediaType: { format: 'diff' },
             });
@@ -86,7 +87,7 @@ jobs:
             fs.mkdirSync(folder);
             fs.writeFileSync(`${folder}/version.txt`, version);
             fs.writeFileSync(`${folder}/requirement.md`, `${scope}\n\n${requirement}\n`);
-            fs.writeFileSync(`${folder}/design.md`, await findDesign(github, repo, issue) || 'There is no design. Low risk does not need one.\n');
+            fs.writeFileSync(`${folder}/design.md`, design || 'There is no approved design. Low risk does not need one.\n');
             fs.writeFileSync(`${folder}/changes.diff`, diff);
             fs.writeFileSync(`${folder}/description.md`, `# ${pull.title}\n\n${pull.body ?? ''}\n`);
             core.setOutput('commit', pull.head.sha);
@@ -201,7 +202,7 @@ safe-outputs:
               const review = await findReview(github, repo, issue_number);
               if (review.reason) throw new Error(review.reason);
               if (review.version !== fs.readFileSync(`${process.env.RUNNER_TEMP}/review/version.txt`, 'utf8')) {
-                throw new Error('The pull request or the requirement was changed during the review');
+                throw new Error('The pull request, the requirement or the design was changed during the review');
               }
 
               const verdict = judge(sanitizeContent(table), review);
@@ -234,7 +235,7 @@ Everything you need is in `/tmp/gh-aw/agent/review`:
 | File | Content |
 |---|---|
 | `requirement.md` | The approved requirement with its criteria, and whether the pull request builds all of it |
-| `design.md` | The design, if there is one |
+| `design.md` | The approved design, if there is one |
 | `changes.diff` | The whole diff |
 | `description.md` | The title and description of the pull request |
 | `files/` | All files as they are in the pull request |

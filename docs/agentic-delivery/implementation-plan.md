@@ -313,9 +313,9 @@ The instructions are in the custom agent [`implementer`](../../.github/agents/im
 - A finding can be dismissed with a reason, by a button on the PR. GitHub documents no API for it, and not who may use the button. Agents must not dismiss findings.
 - Only PRs to `main` are scanned, when they are opened and on each push. A PR first opened against another branch stays blocked after its base is changed to `main`, until the next push.
 
-**Acceptance reviewer.** The workflow [`acceptance.md`](../../.github/workflows/acceptance.md) did not write the code and uses another model than the implementer (D-39). It starts when a PR is opened or marked as ready, unless it is still a draft, and when a maintainer writes `/acceptance` on it. It reads the approved criteria, the design, the diff and the files, and gives each criterion one result with evidence: *pass*, *not met* or *needs a person*. A PR that builds only a part of an issue can also have *not in this pull request*. PR #14 would have been stopped here.
+**Acceptance reviewer.** The workflow [`acceptance.md`](../../.github/workflows/acceptance.md) did not write the code and uses another model than the implementer (D-39). It starts when a PR is opened or marked as ready, and when a maintainer writes `/acceptance` on it. Drafts and PRs from forks are reviewed only with `/acceptance`. It reads the approved criteria, the approved design, the diff and the files, and gives each criterion one result with evidence: *pass*, *not met* or *needs a person*. A PR that builds only a part of an issue can also have *not in this pull request*. PR #14 would have been stopped here.
 
-The agent only writes the table. Our own job checks that every criterion has exactly one result, works out the overall result, which is the worst one, and saves it as a comment. If the PR or the requirement changed during the review, nothing is saved. The comment states the commit and a fingerprint of the requirement, for the policy check below. A PR that does not name an approved issue gets no review.
+The agent only writes the table. Our own job checks that every criterion has exactly one result, works out the overall result, which is the worst one, and saves it as a comment. If the PR, the requirement or the design changed during the review, nothing is saved. The comment states the commit and a fingerprint of the requirement, for the policy check below. A PR that does not name an approved issue gets no review.
 
 **Policy check.** One custom script, run as a required check. It reads the policy file **from `main`, never from the PR**, and verifies:
 
@@ -850,7 +850,7 @@ Not tried yet: an issue that several pull requests share, high risk with a decis
 | Result | *Pass* on all 5 | *Not met* on 7, *pass* on 1 |
 | Time | Less than a minute | Less than a minute |
 
-- **It finds missing scope.** For PR #14 it says that step-up cannot be chosen in any of the three flows, that no rule stops a wrong combination, and that the result, messages and documentation are missing. The one criterion that passed says that nothing changes without step-up. It also noticed that the PR breaks the public API and does not follow the design.
+- **It finds missing scope.** For PR #14 it says that step-up cannot be chosen in any of the three flows, that no rule stops a wrong combination, and that the result, messages and documentation are missing. The one criterion that passed says that nothing changes without step-up. It also noticed that the PR breaks the public API and does not follow the design. That design is only proposed, and since this trial the reviewer gets a design only if it is approved and unchanged.
 - **The evidence can be followed.** We looked up every test it named for PR #57, and all of them exist.
 - **The rules around the agent** were tested with simulated pull requests, and the part that collects the files also with PRs #14, #54 and #57.
 

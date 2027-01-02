@@ -13,6 +13,18 @@ const LATER = 'not in this pull request';
 // The worst result first. The first one that any criterion has is the result of the whole review.
 const RESULTS = ['not met', 'needs a person', 'pass'];
 
+const hash = text => createHash('sha256').update(text).digest('hex');
+
+/** The text without HTML comments, also when removing one leaves another behind. */
+function removeComments(text) {
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  } while (text !== previous);
+  return text;
+}
+
 /** The requirement at the top of an issue, its criteria, and a fingerprint of the text. */
 function readRequirement(body) {
   const text = (body ?? '').replace(/\r\n/g, '\n').trimStart();
@@ -22,13 +34,13 @@ function readRequirement(body) {
   const criteria = [...requirement.matchAll(/^\s*[-*] \[[ xX]\] \*\*(AC\d+)\*\*/gm)].map(match => match[1]);
   if (criteria.length === 0 || new Set(criteria).size !== criteria.length) return null;
   // Ticking a box does not change what was approved.
-  const fingerprint = createHash('sha256').update(requirement.replace(/^(\s*[-*] \[)[xX]\]/gm, '$1 ]')).digest('hex');
+  const fingerprint = hash(requirement.replace(/^(\s*[-*] \[)[xX]\]/gm, '$1 ]'));
   return { requirement, criteria, fingerprint };
 }
 
 /**
  * Finds what a pull request must be reviewed against.
- * Returns { reason } if it cannot be reviewed. The version changes when the commit, the issue or the requirement does.
+ * Returns { reason } if it cannot be reviewed. The version changes when anything that the agent reads does.
  */
 async function findReview(github, repo, pull_number) {
   const { data: pull } = await github.rest.pulls.get({ ...repo, pull_number });
@@ -43,7 +55,7 @@ async function findReview(github, repo, pull_number) {
     .filter(node => node.repository.nameWithOwner.toLowerCase() === `${repo.owner}/${repo.repo}`.toLowerCase())
     .map(node => node.number);
   // GitHub does not count "Part of #" as a link. Comments in the text come from the template, so they do not count.
-  const visible = (pull.body ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  const visible = removeComments(pull.body ?? '');
   const partOf = [...visible.matchAll(/\bPart of #(\d+)\b/gi)].map(match => Number(match[1]));
   const issues = [...new Set([...closes, ...partOf])];
   if (issues.length === 0) return { reason: 'The description does not name an issue. Write `Fixes #` or `Part of #` with its number.' };
@@ -58,20 +70,29 @@ async function findReview(github, repo, pull_number) {
   if (!found) return { reason: `#${issue_number} has no requirement with numbered criteria at the top.` };
 
   const partial = !closes.includes(issue_number);
-  const version = [pull.head.sha, issue_number, partial ? 'part' : 'whole', found.fingerprint].join(':');
-  return { ...found, pull, issue: issue_number, partial, version };
+  const design = await findDesign(github, repo, issue_number, labels);
+  const version = hash(JSON.stringify([pull.head.sha, pull.base.ref, pull.title, pull.body, issue_number, partial, found.fingerprint, design]));
+  return { ...found, pull, issue: issue_number, partial, design, version };
 }
 
-/** The newest design on the issue, or else on its parent issue. Empty if there is none, as for low risk. */
-async function findDesign(github, repo, issue_number) {
-  const parent = await github.request('GET /repos/{owner}/{repo}/issues/{issue_number}/parent', { ...repo, issue_number })
-    .then(response => response.data.number, error => { if (error.status === 404) return null; throw error; });
-  for (const number of [issue_number, parent].filter(Boolean)) {
-    const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
-    const design = comments.filter(comment => comment.user?.login === BOT && comment.body?.startsWith(DESIGN) && !comment.minimized).pop();
-    if (design) return design.body;
+/** The approved design, from the issue or else from its parent. Empty if there is none, or if it was changed after the approval. */
+async function findDesign(github, repo, issue_number, labels) {
+  const APPROVED = 'gate/design-approved';
+  let number = issue_number;
+  if (!labels.includes(APPROVED)) {
+    const parent = await github.request('GET /repos/{owner}/{repo}/issues/{issue_number}/parent', { ...repo, issue_number })
+      .then(response => response.data, error => { if (error.status === 404) return null; throw error; });
+    if (!parent?.labels.some(label => label.name === APPROVED)) return '';
+    number = parent.number;
   }
-  return '';
+  const target = { ...repo, issue_number: number, per_page: 100 };
+  const comments = await github.paginate(github.rest.issues.listComments, target);
+  const design = comments.filter(comment => comment.user?.login === BOT && comment.body?.startsWith(DESIGN)).pop();
+  // The same rules as in implement.yml. If the newest design is hidden, a newer one was deleted.
+  if (!design || design.minimized) return '';
+  const events = await github.paginate(github.rest.issues.listEvents, target);
+  const approval = events.filter(event => event.event === 'labeled' && event.label?.name === APPROVED).pop();
+  return approval && Date.parse(design.updated_at) <= Date.parse(approval.created_at) ? design.body : '';
 }
 
 /** Checks the table from the agent, and works out the result. Throws if a criterion is missing, unknown or repeated. */
@@ -112,4 +133,4 @@ function writeComment({ rows, result }, { pull, issue, partial, fingerprint }, r
   ].join('\n');
 }
 
-module.exports = { BOT, VERDICT, readRequirement, findReview, findDesign, judge, writeComment };
+module.exports = { BOT, VERDICT, readRequirement, findReview, judge, writeComment };
